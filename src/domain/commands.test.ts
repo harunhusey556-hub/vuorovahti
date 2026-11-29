@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildCustomerMessage } from './customerMessage'
+import { closePastDays } from './seed'
 import { getShift } from './lookup'
 import { summarizeDay } from './summary'
 import { findSplitOption } from './substitutes'
@@ -153,6 +154,32 @@ describe('poikkeuksen varavaihtoehdot', () => {
     expect(parts).toHaveLength(2)
     expect(parts.reduce((sum, p) => sum + p.durationMin, 0)).toBe(120)
     expect(mustRun(split, { type: 'undo' }).data).toEqual(state.data)
+  })
+
+  it('demopolku: Jussin sairastuessa porraskäytävän vuoron voi jakaa Kaisalle ja Pertille', () => {
+    const state = mustRun(seedState(), { type: 'markAbsent', employeeId: 'e6', date: MONDAY, fromMin: 0, reason: 'sairas' })
+    const stairs = shiftAt(state.data, MONDAY, 's8', null)
+    expect(stairs.start).toBe(8 * 60)
+    const option = findSplitOption(state.data, stairs.id)
+    expect(option?.mode).toBe('peräkkäin')
+    expect(option?.parts.map((p) => p.employeeName)).toEqual(['Kaisa Kiiltola', 'Pertti Pyyhkönen'])
+    const split = mustRun(state, {
+      type: 'splitShift',
+      shiftId: stairs.id,
+      parts: [option!.parts[0], option!.parts[1]],
+      acceptWarnings: option!.warnings.length > 0,
+    })
+    expect(split.data.shifts.filter((s) => s.splitFrom === stairs.id)).toHaveLength(2)
+    expect(split.log.at(-1)?.message).toMatch(/^Jaettu kahdelle: As Oy Kuusenkerkkä/)
+  })
+
+  it('menneiden päivien suunnitellut vuorot merkitään tehdyiksi, kun tila avataan myöhemmin', () => {
+    const { data } = seedState()
+    const later = closePastDays(data, '2026-11-25')
+    const statusOn = (date: string) => new Set(later.shifts.filter((s) => s.date === date).map((s) => s.status))
+    expect(statusOn('2026-11-24')).toEqual(new Set(['done']))
+    expect(statusOn('2026-11-25')).toEqual(new Set(['planned']))
+    expect(closePastDays(later, '2026-11-25')).toBe(later)
   })
 
   it('asiakasviesti sisältää yhteyshenkilön, kohteen ja ajan', () => {

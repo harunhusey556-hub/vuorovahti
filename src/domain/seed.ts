@@ -153,6 +153,20 @@ export function createSeedData(weekStart: IsoDate, today: IsoDate): ScheduleData
   }
 }
 
+/**
+ * Merkitsee menneiden päivien suunnitellut (tekijälliset) vuorot tehdyiksi. Käytetään, kun
+ * tallennettu tila avataan myöhempänä päivänä samalla viikolla.
+ */
+export function closePastDays(data: ScheduleData, today: IsoDate): ScheduleData {
+  if (!data.shifts.some((s) => s.date < today && s.status === 'planned' && s.employeeId !== null)) return data
+  return {
+    ...data,
+    shifts: data.shifts.map((s) =>
+      s.date < today && s.status === 'planned' && s.employeeId !== null ? { ...s, status: 'done' } : s,
+    ),
+  }
+}
+
 export function createInitialState(weekStart: IsoDate, today: IsoDate): AppState {
   return { version: STATE_VERSION, data: createSeedData(weekStart, today), log: [], undoStack: [] }
 }

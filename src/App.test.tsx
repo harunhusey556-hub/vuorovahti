@@ -78,4 +78,27 @@ describe('poikkeustyönkulku (UI)', () => {
     expect(within(ainoRow).queryByRole('button', { name: /Mäntymäen koulu/ })).not.toBeInTheDocument()
     expect(within(log).getAllByRole('listitem')[0]).toHaveTextContent(/^.*Kumottu: Sijainen: Aino/)
   })
+
+  it('jako kahdelle: Jussi sairaaksi → porraskäytävän vuoro Kaisalle ja Pertille → kumoa', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Merkitse poissa: Jussi Harjanne' }))
+    await user.click(screen.getByRole('button', { name: 'Merkitse poissa ja avaa vuorot' }))
+
+    const exceptions = screen.getByRole('region', { name: /Avoimet vuorot – kiireellisin ensin/ })
+    const stairs = within(exceptions).getByRole('article', { name: 'Avoin vuoro: As Oy Kuusenkerkkä 8.00–9.30' })
+    expect(within(stairs).getByText(/Peräkkäin: Kaisa Kiiltola 10\.00–10\.45 \+ Pertti Pyyhkönen 10\.45–11\.30/)).toBeInTheDocument()
+    await user.click(within(stairs).getByRole('button', { name: 'Jaa' }))
+
+    const kaisa = screen.getByRole('listitem', { name: 'Kaisa Kiiltola' })
+    const pertti = screen.getByRole('listitem', { name: 'Pertti Pyyhkönen' })
+    expect(within(kaisa).getByRole('button', { name: /As Oy Kuusenkerkkä 10\.00–10\.45/ })).toBeInTheDocument()
+    expect(within(pertti).getByRole('button', { name: /As Oy Kuusenkerkkä 10\.45–11\.30/ })).toBeInTheDocument()
+    const log = screen.getByRole('list', { name: 'Tapahtumat uusin ensin' })
+    expect(within(log).getAllByRole('listitem')[0]).toHaveTextContent(/Jaettu kahdelle: As Oy Kuusenkerkkä/)
+
+    await user.click(screen.getByRole('button', { name: '↶ Kumoa' }))
+    expect(within(kaisa).queryByRole('button', { name: /As Oy Kuusenkerkkä 10\.00/ })).not.toBeInTheDocument()
+    expect(within(exceptions).getByRole('article', { name: 'Avoin vuoro: As Oy Kuusenkerkkä 8.00–9.30' })).toBeInTheDocument()
+  })
 })

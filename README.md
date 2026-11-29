@@ -18,6 +18,7 @@ Tässä tilanteessa työnjohtajan pitää selvittää puhelimella samaan aikaan 
 
 Lisäksi voit kokeilla:
 
+- **Jako kahdelle:** merkitse arkipäivänä *Jussi Harjanne* sairaaksi. As Oy Kuusenkerkän aamuvuorolle ei löydy suoraa sijaista, mutta sen voi jakaa Kaisalle ja Pertille peräkkäin (*Jaa*) tai siirtää myöhemmäksi.
 - Klikkaa mitä tahansa vuoroa ja siirrä se toiselle tekijälle tai toiseen aikaan. Validointi kertoo heti, mikä estää siirron (⛔) ja mikä vain varoittaa (⚠).
 - *+ Uusi vuoro* luo vuoron samoilla tarkistuksilla.
 - Yhteenvetopalkin laatat korostavat avoimet vuorot, riskissä olevat aikaikkunat tai ylityöriskit.
@@ -70,12 +71,12 @@ npm run preview    # tuotantoversion esikatselu
 ## Testaus
 
 ```
-npm test   →  5 testitiedostoa, 38 testiä
+npm test   →  5 testitiedostoa, 41 testiä
 ```
 
-- **Domain-yksikkötestit (37 kpl, Vitest):** päällekkäisyys, pätevyys, avain, aikaikkuna, viikkotunnit (varoitus eikä esto), matka-aika edelliseen ja seuraavaan vuoroon, poissaolo (koko päivä / klo X alkaen), sijaisten järjestys ja perustelut, ylityön vaikutus pisteisiin, ei sopivaa sijaista, siirto myöhemmäksi, jako kahdelle, kiireellisyysjärjestys, asiakasviesti, yhteenveto sekä kumoa (yksi ja useita askelia, tyhjä pino).
+- **Domain-yksikkötestit (39 kpl, Vitest):** päällekkäisyys, pätevyys, avain, aikaikkuna, viikkotunnit (varoitus eikä esto), matka-aika edelliseen ja seuraavaan vuoroon, poissaolo (koko päivä / klo X alkaen), sijaisten järjestys ja perustelut, ylityön vaikutus pisteisiin, ei sopivaa sijaista, siirto myöhemmäksi, jako kahdelle, kiireellisyysjärjestys, asiakasviesti, yhteenveto, menneiden päivien sulkeminen sekä kumoa (yksi ja useita askelia, tyhjä pino).
 - **Invarianttitestit:** esimerkkidatassa ei ole yhtään estävää virhettä millään viikon päivällä. Mikon sairastuessa jokaisena päivänä löytyy sekä vuoro, jolle on suora sijainen, että vuoro, jolle ei ole. Parhaan ehdotuksen hyväksyminen ei koskaan tuota estävää virhettä.
-- **Käyttöliittymän työnkulkutesti (Testing Library, jsdom):** Mikko sairaaksi → avoimet vuorot oikeassa järjestyksessä → sijaisen hyväksyntä → vuoro näkyy Ainon rivillä → loki (kuka/mitä/milloin) → asiakasviesti → localStorage → kumoa kahdesti.
+- **Käyttöliittymän työnkulkutesti (Testing Library, jsdom):** Mikko sairaaksi → avoimet vuorot oikeassa järjestyksessä → sijaisen hyväksyntä → vuoro näkyy Ainon rivillä → loki (kuka/mitä/milloin) → asiakasviesti → localStorage → kumoa kahdesti. Toinen testi: Jussi sairaaksi → *Jaa* → osat Kaisan ja Pertin riveillä → loki → kumoa.
 - Lisäksi tarkistettu käsin selaimessa: työpöytä (1440 px) ja puhelin (390 px, ei vaakavieritystä).
 
 ## Rajaukset ja keskeneräiset asiat

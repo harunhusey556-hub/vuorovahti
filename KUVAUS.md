@@ -6,7 +6,7 @@
 
 **Valinnat.** Vite, React ja TypeScript (strict), ei UI-kirjastoja eikä backendiä. Tila tallentuu localStorageen. Liiketoimintalogiikka on puhtaina funktioina kansiossa `src/domain/`, ja sama validointi palvelee käsin tehtyjä muutoksia ja sijaisehdotuksia. Käyttöliittymä on suomeksi ja toimii myös puhelimessa.
 
-**Testaus.** 37 Vitest-yksikkötestiä domain-logiikalle sekä Testing Library -testi koko poikkeustyönkululle (sairastuminen → sijainen → loki → kumoa). Testit varmistavat myös, että esimerkkidata on ristiriidaton ja demopolku toimii viikon jokaisena päivänä. Build, testit ja ESLint ovat vihreänä.
+**Testaus.** 39 Vitest-yksikkötestiä domain-logiikalle sekä kaksi Testing Library -testiä poikkeustyönkuluille (sairastuminen → sijainen → loki → kumoa). Testit varmistavat myös, että esimerkkidata on ristiriidaton ja demopolku toimii viikon jokaisena päivänä. Build, testit ja ESLint ovat vihreänä.
 
 **Keskeneräistä.** Ei kirjautumista eikä monen käyttäjän tukea, matka-ajat ovat aluetaulukosta, raahaus aikajanalla puuttuu ja pisteytyksen painot ovat demotasoa. Jatkossa: oikea backend, mobiilisovellus siivoojille ja kartta-API.
 

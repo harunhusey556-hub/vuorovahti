@@ -1,4 +1,4 @@
-import { STATE_VERSION, createInitialState } from '../domain/seed'
+import { STATE_VERSION, closePastDays, createInitialState } from '../domain/seed'
 import type { AppState } from '../domain/types'
 
 export const STORAGE_KEY = 'kotova-vuorodemo/state'
@@ -12,7 +12,9 @@ export function loadState(weekStart: string, today: string): AppState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as AppState
-      if (parsed.version === STATE_VERSION && parsed.data?.weekStart === weekStart) return parsed
+      if (parsed.version === STATE_VERSION && parsed.data?.weekStart === weekStart) {
+        return { ...parsed, data: closePastDays(parsed.data, today) }
+      }
     }
   } catch {
     // Rikkinäinen tai estetty tallennus → aloitetaan alusta.
