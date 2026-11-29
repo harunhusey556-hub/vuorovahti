@@ -2,7 +2,7 @@
 
 Kotova Oy:n Software Developer Trainee -ennakkotehtävä 1.
 
-**Demolinkki:** _[lisätään ennen palautusta – demoa ei ole vielä julkaistu]_
+**Demolinkki:** https://harunhusey556-hub.github.io/vuorovahti/
 
 ## Ongelma
 

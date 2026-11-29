@@ -10,4 +10,4 @@
 
 **Keskeneräistä.** Ei kirjautumista eikä monen käyttäjän tukea, matka-ajat ovat aluetaulukosta, raahaus aikajanalla puuttuu ja pisteytyksen painot ovat demotasoa. Jatkossa: oikea backend, mobiilisovellus siivoojille ja kartta-API.
 
-Demolinkki: _[lisätään]_ · Lähdekoodi ja käynnistysohje: README.md
+Demolinkki: https://harunhusey556-hub.github.io/vuorovahti/ · Lähdekoodi ja käynnistysohje: https://github.com/harunhusey556-hub/vuorovahti (README.md)
