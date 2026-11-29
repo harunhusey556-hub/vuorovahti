@@ -114,7 +114,7 @@ const WEEKEND: Slot[] = [
   ['e5', 's11', 18],
 ]
 
-export function createSeedData(weekStart: string, today: string): ScheduleData {
+function createSeedData(weekStart: string, today: string): ScheduleData {
   const shifts = weekDates(weekStart).flatMap((date) => {
     const dow = dayIndex(date)
     return (dow === 0 || dow === 6 ? WEEKEND : WEEKDAY).map(([employeeId, siteId, hour, minute = 0], i): Shift => ({

@@ -19,13 +19,19 @@ export function IssueList({ issues, emptyText }: { issues: Issue[]; emptyText?: 
   )
 }
 
-export function EmployeeSelect(props: { employees: Employee[]; value: string; onChange: (id: string) => void }) {
+interface EmployeeSelectProps {
+  employees: Employee[]
+  value: string
+  onChange: (id: string) => void
+}
+
+export function EmployeeSelect({ employees, value, onChange }: EmployeeSelectProps) {
   return (
     <label>
       Tekijä
-      <select value={props.value} onChange={(e) => props.onChange(e.target.value)}>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">— avoin (ei tekijää) —</option>
-        {props.employees.map((e) => (
+        {employees.map((e) => (
           <option key={e.id} value={e.id}>
             {e.name}
           </option>

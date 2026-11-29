@@ -3,6 +3,7 @@
 Kotova Oy:n Software Developer Trainee -ennakkotehtävä 1: pieni työnjohdon näkymä kuvitteelliselle siivousyritykselle.
 
 Demo: https://harunhusey556-hub.github.io/vuorovahti/
+
 Lähdekoodi: https://github.com/harunhusey556-hub/vuorovahti
 
 ## Mitä se tekee

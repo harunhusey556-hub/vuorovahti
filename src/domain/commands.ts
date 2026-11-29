@@ -19,7 +19,7 @@ export type Command =
   | { type: 'undo' }
 
 // Aika ja tekijä tulevat kutsujalta, jotta applyCommand pysyy puhtaana ja testattavana.
-export interface CommandContext {
+interface CommandContext {
   now: string
   actor: string
 }

@@ -3,18 +3,14 @@ import type { AppState } from '../domain/types'
 
 export const STORAGE_KEY = 'kotova-vuorodemo/state'
 
-function readSaved(): AppState | null {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as AppState | null
-  } catch {
-    return null
-  }
-}
-
 export function loadState(weekStart: string, today: string): AppState {
-  const saved = readSaved()
-  if (saved?.version === STATE_VERSION && saved.data?.weekStart === weekStart) {
-    return { ...saved, data: closePastDays(saved.data, today) }
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as AppState | null
+    if (saved?.version === STATE_VERSION && saved.data.weekStart === weekStart) {
+      return { ...saved, data: closePastDays(saved.data, today) }
+    }
+  } catch {
+    // Rikkinäinen tallennus: aloitetaan esimerkkidatasta.
   }
   return createInitialState(weekStart, today)
 }

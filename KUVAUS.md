@@ -7,4 +7,5 @@ Vuorovahti on selaimessa toimiva päivänäkymä. Poissaolevaksi merkityn vuorot
 Tein sen Vitellä, Reactilla ja TypeScriptillä ilman backendiä. Logiikka on puhtaina funktioina erillään käyttöliittymästä, ja 34 testiä kattaa säännöt, pisteytyksen ja koko poikkeustyönkulun. Kirjautuminen, oikeat matka-ajat ja raahaus aikajanalla puuttuvat.
 
 Demo: https://harunhusey556-hub.github.io/vuorovahti/
+
 Koodi: https://github.com/harunhusey556-hub/vuorovahti

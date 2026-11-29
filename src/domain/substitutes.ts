@@ -9,7 +9,7 @@ export interface Reason {
   text: string
 }
 
-export interface Candidate {
+interface Candidate {
   employeeId: string
   employeeName: string
   score: number
@@ -24,7 +24,7 @@ export interface SplitPart {
   durationMin: number
 }
 
-export interface SplitOption {
+interface SplitOption {
   mode: 'rinnakkain' | 'peräkkäin'
   parts: [SplitPart, SplitPart]
   score: number
