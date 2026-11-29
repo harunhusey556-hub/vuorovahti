@@ -898,8 +898,8 @@ textarea {
   list-style: none;
 }
 
-.other-list li,
-.option-list li {
+.other-list > li,
+.option-list > li {
   padding: 8px;
   margin-bottom: 6px;
   border-radius: 6px;
@@ -1333,6 +1333,7 @@ textarea {
     position: static;
     width: auto;
     flex-direction: row;
+    justify-content: flex-start;
     align-items: baseline;
     gap: 0.6rem;
     padding: 6px 8px;
