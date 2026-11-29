@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { buildCustomerMessage } from './customerMessage'
 import { closePastDays } from './seed'
-import { getShift } from './lookup'
+import { getShift } from './schedule'
 import { summarizeDay } from './summary'
 import { findSplitOption } from './substitutes'
 import { MONDAY, miniData, mustRun, run, seedState, shiftAt } from './testUtils'
-import { openShiftsByUrgency } from './urgency'
+import { openShiftsByUrgency } from './schedule'
 import type { AppState } from './types'
 
 describe('poissaolo', () => {
@@ -14,7 +14,7 @@ describe('poissaolo', () => {
     const result = run(state, { type: 'markAbsent', employeeId: 'e1', date: MONDAY, fromMin: 0, reason: 'sairas' })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.openedShiftIds).toHaveLength(3)
+    expect(openShiftsByUrgency(result.state.data, MONDAY)).toHaveLength(3)
     const open = openShiftsByUrgency(result.state.data, MONDAY)
     expect(open.every((s) => s.openReason === 'Mikko Moppinen sairas')).toBe(true)
     expect(result.state.log.at(-1)).toMatchObject({ actor: 'Testaaja', at: '2026-11-23T06:40:00.000Z' })

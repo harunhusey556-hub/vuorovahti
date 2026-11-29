@@ -2,17 +2,16 @@ import { formatDayMonth, weekDates, weekdayShort } from '../domain/time'
 import type { ScheduleData } from '../domain/types'
 
 interface Props {
-  weekStart: string
   today: string
   selected: string
   onSelect: (date: string) => void
   data: ScheduleData
 }
 
-export function DayTabs({ weekStart, today, selected, onSelect, data }: Props) {
+export function DayTabs({ today, selected, onSelect, data }: Props) {
   return (
     <nav className="daytabs" aria-label="Viikon päivät">
-      {weekDates(weekStart).map((date) => {
+      {weekDates(data.weekStart).map((date) => {
         const open = data.shifts.filter((s) => s.date === date && s.employeeId === null && !s.customerNotice).length
         return (
           <button

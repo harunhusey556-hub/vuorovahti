@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getShift } from './lookup'
+import { getShift } from './schedule'
 import { weekDates } from './time'
 import { seedState, MONDAY, WEEK, shiftAt } from './testUtils'
 import { hasErrors, validateShift } from './validation'

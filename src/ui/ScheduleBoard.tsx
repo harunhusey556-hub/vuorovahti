@@ -1,10 +1,9 @@
 import type { CSSProperties } from 'react'
-import { weeklyHours } from '../domain/hours'
-import { getSite } from '../domain/lookup'
-import { formatDayMonth, formatHours, formatRange, formatTime, weekdayLong } from '../domain/time'
-import { regionName } from '../domain/travel'
+import { REGION_NAMES } from '../domain/regions'
+import { exceedsContract, getSite, shiftRange, shiftsOn, weeklyHours } from '../domain/schedule'
+import { formatDayMonth, formatHours, formatTime, weekdayLong } from '../domain/time'
 import type { Employee, ScheduleData, Shift } from '../domain/types'
-import { QUALIFICATION_LABELS, hasErrors, validateShift } from '../domain/validation'
+import { QUALIFICATION_NAMES, hasErrors, validateShift } from '../domain/validation'
 
 const DAY_START = 5 * 60
 const DAY_END = 21 * 60
@@ -28,7 +27,7 @@ function pos(start: number, duration: number): CSSProperties {
 }
 
 export function ScheduleBoard({ data, date, isPast, highlight, highlightEmployees, onShiftClick, onMarkAbsent }: Props) {
-  const dayShifts = data.shifts.filter((s) => s.date === date).sort((a, b) => a.start - b.start)
+  const dayShifts = shiftsOn(data, date)
   const open = dayShifts.filter((s) => s.employeeId === null)
 
   return (
@@ -108,7 +107,7 @@ interface RowProps {
 function EmployeeRow({ data, employee, shifts, date, isPast, highlight, highlighted, onShiftClick, onMarkAbsent }: RowProps) {
   const hours = weeklyHours(data, employee.id)
   const ratio = Math.min(hours / employee.contractHoursWeek, 1.2)
-  const over = hours > employee.contractHoursWeek + 1e-9
+  const over = exceedsContract(hours, employee)
   const absence = data.absences.find((a) => a.employeeId === employee.id && a.date === date)
 
   return (
@@ -124,10 +123,10 @@ function EmployeeRow({ data, employee, shifts, date, isPast, highlight, highligh
           )}
         </div>
         <div className="row-meta small">
-          <span title="Kotialue">{regionName(employee.homeRegion)}</span>
+          <span title="Kotialue">{REGION_NAMES[employee.homeRegion]}</span>
           {employee.qualifications.map((q) => (
             <span key={q} className="chip">
-              {QUALIFICATION_LABELS[q]}
+              {QUALIFICATION_NAMES[q]}
             </span>
           ))}
           <span className="keys" title="Avaimet ja kulkukortit">🔑 {employee.keys.join(', ')}</span>
@@ -163,23 +162,20 @@ function EmployeeRow({ data, employee, shifts, date, isPast, highlight, highligh
   )
 }
 
-function ShiftBlock({
-  data,
-  shift,
-  highlighted,
-  onClick,
-}: {
+interface ShiftBlockProps {
   data: ScheduleData
   shift: Shift
   highlighted: boolean
   onClick: (id: string) => void
-}) {
+}
+
+function ShiftBlock({ data, shift, highlighted, onClick }: ShiftBlockProps) {
   const site = getSite(data, shift.siteId)
   const issues = shift.status === 'done' ? [] : validateShift(data, shift)
   const error = hasErrors(issues)
   const warn = !error && issues.length > 0
   const kind = shift.employeeId === null ? 'open' : shift.status === 'done' ? 'done' : 'planned'
-  const range = formatRange(shift.start, shift.start + shift.durationMin)
+  const range = shiftRange(shift)
   return (
     <button
       type="button"

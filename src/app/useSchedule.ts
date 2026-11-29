@@ -2,10 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { applyCommand, type Command, type CommandResult } from '../domain/commands'
 import { SUPERVISOR_NAME } from '../domain/customerMessage'
 import { createInitialState } from '../domain/seed'
-import type { AppState } from '../domain/types'
 import { loadState, saveState } from './storage'
 
-export const ACTOR = `${SUPERVISOR_NAME} (työnjohtaja)`
+export type Dispatch = (command: Command) => CommandResult
 
 export interface Notice {
   id: number
@@ -13,19 +12,17 @@ export interface Notice {
   text: string
 }
 
-/** Ohut React-kääre puhtaan `applyCommand`-funktion ympärille + pysyvyys localStorageen. */
 export function useSchedule(weekStart: string, today: string) {
-  const [state, setState] = useState<AppState>(() => loadState(weekStart, today))
+  const [state, setState] = useState(() => loadState(weekStart, today))
   const [notice, setNotice] = useState<Notice | null>(null)
 
-  useEffect(() => {
-    saveState(state)
-  }, [state])
+  useEffect(() => saveState(state), [state])
 
-  const dispatch = useCallback(
-    (command: Command): CommandResult => {
-      const result = applyCommand(state, command, { now: new Date().toISOString(), actor: ACTOR })
+  const dispatch: Dispatch = useCallback(
+    (command) => {
+      const result = applyCommand(state, command, { now: new Date().toISOString(), actor: `${SUPERVISOR_NAME} (työnjohtaja)` })
       if (result.ok) setState(result.state)
+      // Varoitusten vahvistuspyyntö näytetään dialogissa, ei ilmoituksena.
       if (result.ok || !result.needsConfirmation) {
         setNotice({ id: Date.now(), kind: result.ok ? 'success' : 'error', text: result.message })
       }

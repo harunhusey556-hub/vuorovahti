@@ -1,16 +1,16 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 
-interface ModalProps {
+interface Props {
   title: string
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
 }
 
-export function Modal({ title, onClose, children, footer }: ModalProps) {
+export function Modal({ title, onClose, children, footer }: Props) {
   const titleId = useId()
   const ref = useRef<HTMLDivElement>(null)
-  // onClose talteen refiin, jotta vanhemman uudelleenrenderöinti ei siirrä fokusta kesken muokkauksen.
+  // Ref, jotta vanhemman uudelleenrenderöinti ei aja efektiä uudelleen ja siirrä fokusta kesken muokkauksen.
   const onCloseRef = useRef(onClose)
   useEffect(() => {
     onCloseRef.current = onClose

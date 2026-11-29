@@ -3,7 +3,7 @@ import { findRescheduleOptions, findSplitOption, rankForDraft, rankSubstitutes }
 import { CTX, MONDAY, WEEK, miniData, mustRun, run, seedState, shiftAt } from './testUtils'
 import { applyCommand } from './commands'
 import { weekDates } from './time'
-import { openShiftsByUrgency } from './urgency'
+import { openShiftsByUrgency } from './schedule'
 import type { AppState } from './types'
 
 function mikkoSick(date = MONDAY): AppState {

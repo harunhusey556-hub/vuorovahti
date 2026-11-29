@@ -1,23 +1,16 @@
 import { useMemo, useState } from 'react'
-import type { Command, CommandResult } from '../domain/commands'
+import type { Dispatch } from '../app/useSchedule'
 import { buildCustomerMessage } from '../domain/customerMessage'
-import { getSite } from '../domain/lookup'
-import {
-  findRescheduleOptions,
-  findSplitOption,
-  rankSubstitutes,
-  type Candidate,
-  type Reason,
-} from '../domain/substitutes'
+import { getSite, latestStart, openShiftsByUrgency, shiftRange } from '../domain/schedule'
+import { findRescheduleOptions, findSplitOption, rankSubstitutes, type Reason } from '../domain/substitutes'
 import { formatDayMonth, formatRange, formatTime, weekdayLong } from '../domain/time'
-import type { ScheduleData, Shift } from '../domain/types'
-import { latestStart, openShiftsByUrgency } from '../domain/urgency'
-import { requirementsText } from './format'
+import type { Issue, ScheduleData, Shift } from '../domain/types'
+import { firstName, requirementsText } from './format'
 
 interface Props {
   data: ScheduleData
   date: string
-  dispatch: (command: Command) => CommandResult
+  dispatch: Dispatch
 }
 
 export function OpenShiftsPanel({ data, date, dispatch }: Props) {
@@ -76,8 +69,9 @@ function Score({ value }: { value: number }) {
   )
 }
 
-function OpenShiftCard({ data, shift, dispatch }: { data: ScheduleData; shift: Shift; dispatch: Props['dispatch'] }) {
+function OpenShiftCard({ data, shift, dispatch }: { data: ScheduleData; shift: Shift; dispatch: Dispatch }) {
   const site = getSite(data, shift.siteId)
+  const notice = shift.customerNotice
   const [showOthers, setShowOthers] = useState(false)
   const [showExcluded, setShowExcluded] = useState(false)
   const [showMessage, setShowMessage] = useState(false)
@@ -87,11 +81,16 @@ function OpenShiftCard({ data, shift, dispatch }: { data: ScheduleData; shift: S
   const reschedule = useMemo(() => (noDirect ? findRescheduleOptions(data, shift.id) : []), [data, shift.id, noDirect])
   const split = useMemo(() => (noDirect ? findSplitOption(data, shift.id) : null), [data, shift.id, noDirect])
   const [top, ...others] = result.candidates
-  const deadline = latestStart(data, shift)
-  const range = formatRange(shift.start, shift.start + shift.durationMin)
+  const range = shiftRange(shift)
 
-  const accept = (c: Candidate) =>
-    dispatch({ type: 'assignSubstitute', shiftId: shift.id, employeeId: c.employeeId, acceptWarnings: c.warnings.length > 0 })
+  const assign = (option: { employeeId: string; warnings: Issue[]; start?: number }) =>
+    dispatch({
+      type: 'assignSubstitute',
+      shiftId: shift.id,
+      employeeId: option.employeeId,
+      start: option.start,
+      acceptWarnings: option.warnings.length > 0,
+    })
 
   const notify = () => {
     dispatch({ type: 'markCustomerNotice', shiftId: shift.id, message: buildCustomerMessage(data, shift) })
@@ -108,7 +107,7 @@ function OpenShiftCard({ data, shift, dispatch }: { data: ScheduleData; shift: S
   }
 
   return (
-    <article className={`open-card${noDirect && !shift.customerNotice ? ' is-critical' : ''}${shift.customerNotice ? ' is-notified' : ''}`} aria-label={`Avoin vuoro: ${site.name} ${range}`}>
+    <article className={`open-card${noDirect && !notice ? ' is-critical' : ''}${notice ? ' is-notified' : ''}`} aria-label={`Avoin vuoro: ${site.name} ${range}`}>
       <header className="open-card-head">
         <div>
           <h3>{site.name}</h3>
@@ -121,11 +120,11 @@ function OpenShiftCard({ data, shift, dispatch }: { data: ScheduleData; shift: S
           </p>
         </div>
         <span className={`deadline${noDirect ? ' is-critical' : ''}`} title="Viimeisin aloitusaika, jotta asiakkaan aikaikkuna pitää">
-          aloitus viim. {formatTime(deadline)}
+          aloitus viim. {formatTime(latestStart(data, shift))}
         </span>
       </header>
 
-      {shift.customerNotice ? (
+      {notice ? (
         <div className="notice-box">
           <p>
             <span className="badge badge-notified">Asiakkaalle ilmoitettava</span> Viestipohja on valmis. Demossa viestiä ei
@@ -139,9 +138,9 @@ function OpenShiftCard({ data, shift, dispatch }: { data: ScheduleData; shift: S
               <label className="sr-only" htmlFor={`msg-${shift.id}`}>
                 Viestipohja asiakkaalle
               </label>
-              <textarea id={`msg-${shift.id}`} readOnly rows={11} value={shift.customerNotice.message} />
+              <textarea id={`msg-${shift.id}`} readOnly rows={11} value={notice.message} />
               <div className="row-actions">
-                <button type="button" className="btn btn-small" onClick={() => void copy(shift.customerNotice!.message)}>
+                <button type="button" className="btn btn-small" onClick={() => void copy(notice.message)}>
                   Kopioi leikepöydälle
                 </button>
                 {copied === 'ok' && <span className="small text-ok">Kopioitu.</span>}
@@ -152,7 +151,7 @@ function OpenShiftCard({ data, shift, dispatch }: { data: ScheduleData; shift: S
           {top && (
             <p className="small">
               Tilanne muuttui: {top.employeeName} ehtisi nyt.{' '}
-              <button type="button" className="link" onClick={() => accept(top)}>
+              <button type="button" className="link" onClick={() => assign(top)}>
                 Anna vuoro hänelle
               </button>
             </p>
@@ -171,10 +170,10 @@ function OpenShiftCard({ data, shift, dispatch }: { data: ScheduleData; shift: S
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => accept(top)}
+            onClick={() => assign(top)}
             aria-label={`Hyväksy ${top.employeeName} vuoroon ${site.name}`}
           >
-            Hyväksy {top.employeeName.split(' ')[0]}
+            Hyväksy {firstName(top.employeeName)}
             {top.warnings.length > 0 && ' (ylityö)'}
           </button>
           {others.length > 0 && (
@@ -192,7 +191,7 @@ function OpenShiftCard({ data, shift, dispatch }: { data: ScheduleData; shift: S
                         <button
                           type="button"
                           className="btn btn-small"
-                          onClick={() => accept(c)}
+                          onClick={() => assign(c)}
                           aria-label={`Valitse ${c.employeeName} vuoroon ${site.name}`}
                         >
                           Valitse
@@ -230,15 +229,7 @@ function OpenShiftCard({ data, shift, dispatch }: { data: ScheduleData; shift: S
                       <button
                         type="button"
                         className="btn btn-small btn-primary"
-                        onClick={() =>
-                          dispatch({
-                            type: 'assignSubstitute',
-                            shiftId: shift.id,
-                            employeeId: o.employeeId,
-                            start: o.start,
-                            acceptWarnings: o.warnings.length > 0,
-                          })
-                        }
+                        onClick={() => assign(o)}
                         aria-label={`Siirrä klo ${formatTime(o.start)} ja anna ${o.employeeName}`}
                       >
                         Siirrä ja hyväksy
@@ -257,20 +248,13 @@ function OpenShiftCard({ data, shift, dispatch }: { data: ScheduleData; shift: S
               <div className="other-head">
                 <span>
                   {split.mode === 'rinnakkain' ? 'Rinnakkain' : 'Peräkkäin'}:{' '}
-                  {split.parts
-                    .map((p) => `${p.employeeName} ${formatRange(p.start, p.start + p.durationMin)}`)
-                    .join(' + ')}
+                  {split.parts.map((p) => `${p.employeeName} ${shiftRange(p)}`).join(' + ')}
                 </span>
                 <button
                   type="button"
                   className="btn btn-small btn-primary"
                   onClick={() =>
-                    dispatch({
-                      type: 'splitShift',
-                      shiftId: shift.id,
-                      parts: [split.parts[0], split.parts[1]],
-                      acceptWarnings: split.warnings.length > 0,
-                    })
+                    dispatch({ type: 'splitShift', shiftId: shift.id, parts: split.parts, acceptWarnings: split.warnings.length > 0 })
                   }
                 >
                   Jaa
@@ -291,7 +275,7 @@ function OpenShiftCard({ data, shift, dispatch }: { data: ScheduleData; shift: S
         </div>
       )}
 
-      {!shift.customerNotice && result.excluded.length > 0 && (
+      {!notice && result.excluded.length > 0 && (
         <div className="excluded">
           <button type="button" className="link small" onClick={() => setShowExcluded((v) => !v)} aria-expanded={showExcluded}>
             {showExcluded ? 'Piilota' : `Miksi muut eivät käy? (${result.excluded.length})`}

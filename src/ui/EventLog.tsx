@@ -3,9 +3,7 @@ import type { LogEntry } from '../domain/types'
 function formatStamp(iso: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso
-  const hh = d.getHours()
-  const mm = String(d.getMinutes()).padStart(2, '0')
-  return `${d.getDate()}.${d.getMonth() + 1}. klo ${hh}.${mm}`
+  return `${d.getDate()}.${d.getMonth() + 1}. klo ${d.getHours()}.${String(d.getMinutes()).padStart(2, '0')}`
 }
 
 export function EventLog({ log }: { log: LogEntry[] }) {

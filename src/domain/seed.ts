@@ -1,16 +1,11 @@
 import { dayIndex, weekDates } from './time'
-import type { AppState, Employee, IsoDate, ScheduleData, Shift, Site } from './types'
+import type { AppState, Employee, ScheduleData, Shift, Site } from './types'
 
-/** Tallennusmuodon versio; nosta, jos datan rakenne muuttuu. */
 export const STATE_VERSION = 1
 
-/**
- * KAIKKI DATA ON KUVITTEELLISTA. Kaupunki, kadut, yritykset ja henkilöt on keksitty;
- * mahdolliset yhtäläisyydet todellisiin ovat sattumaa.
- */
 const h = (hh: number, mm = 0) => hh * 60 + mm
 
-export const SITES: Site[] = [
+const SITES: Site[] = [
   {
     id: 's1', name: 'Terveysasema Kuusikko', customer: 'Kuusilahden terveyspalvelut', contactName: 'Hanna Hoitola',
     address: 'Lääkärinpolku 3', region: 'keskusta', durationMin: 120,
@@ -85,7 +80,7 @@ export const SITES: Site[] = [
   },
 ]
 
-export const EMPLOYEES: Employee[] = [
+const EMPLOYEES: Employee[] = [
   { id: 'e1', name: 'Mikko Moppinen', qualifications: ['sairaala', 'lattianhoito'], homeRegion: 'keskusta', contractHoursWeek: 37.5, loggedHoursWeek: 0, keys: ['TA-1', 'LV-3', 'HH-6', 'MK-4', 'VO-10'] },
   { id: 'e2', name: 'Liisa Luuttunen', qualifications: ['sairaala'], homeRegion: 'rantala', contractHoursWeek: 37.5, loggedHoursWeek: 0, keys: ['TA-1', 'KA-2', 'PU-9'] },
   { id: 'e3', name: 'Sanna Sankola', qualifications: ['lattianhoito'], homeRegion: 'tehdasalue', contractHoursWeek: 32, loggedHoursWeek: 0, keys: ['VO-10', 'MK-4'] },
@@ -96,11 +91,9 @@ export const EMPLOYEES: Employee[] = [
   { id: 'e8', name: 'Oskari Rätinen', qualifications: ['lattianhoito'], homeRegion: 'tehdasalue', contractHoursWeek: 37.5, loggedHoursWeek: 0, keys: ['VO-10'] },
 ]
 
-/** [työntekijä, kohde, alku (h), alku (min)]; kesto = kohteen normaali kesto. */
-type Slot = [string, string, number, number?]
+type Slot = [employeeId: string, siteId: string, hour: number, minute?: number]
 
 const WEEKDAY: Slot[] = [
-  // Mikko: aamu terveysasemalla, iltapäivä koululla, ilta hammasklinikalla
   ['e1', 's1', 5, 45], ['e1', 's4', 15, 30], ['e1', 's6', 18],
   ['e2', 's9', 6], ['e2', 's2', 9], ['e2', 's2', 13],
   ['e3', 's5', 5], ['e3', 's10', 10], ['e3', 's12', 12],
@@ -121,52 +114,28 @@ const WEEKEND: Slot[] = [
   ['e5', 's11', 18],
 ]
 
-/**
- * Viikon kuvitteellinen data. Ennen `today`-päivää olevat vuorot on merkitty tehdyiksi.
- * Deterministinen: sama viikko + päivä tuottaa aina saman datan.
- */
-export function createSeedData(weekStart: IsoDate, today: IsoDate): ScheduleData {
-  const shifts: Shift[] = []
-  for (const date of weekDates(weekStart)) {
+export function createSeedData(weekStart: string, today: string): ScheduleData {
+  const shifts = weekDates(weekStart).flatMap((date) => {
     const dow = dayIndex(date)
-    const template = dow === 0 || dow === 6 ? WEEKEND : WEEKDAY
-    template.forEach(([employeeId, siteId, hh, mm = 0], i) => {
-      const site = SITES.find((s) => s.id === siteId)
-      if (!site) throw new Error(`Siemendata: tuntematon kohde ${siteId}`)
-      shifts.push({
-        id: `${date}-${String(i + 1).padStart(2, '0')}`,
-        siteId,
-        employeeId,
-        date,
-        start: hh * 60 + mm,
-        durationMin: site.durationMin,
-        status: date < today ? 'done' : 'planned',
-      })
-    })
-  }
-  return {
-    weekStart,
-    employees: EMPLOYEES.map((e) => ({ ...e, keys: [...e.keys], qualifications: [...e.qualifications] })),
-    sites: SITES.map((s) => ({ ...s, window: { ...s.window } })),
-    shifts,
-    absences: [],
-  }
+    return (dow === 0 || dow === 6 ? WEEKEND : WEEKDAY).map(([employeeId, siteId, hour, minute = 0], i): Shift => ({
+      id: `${date}-${String(i + 1).padStart(2, '0')}`,
+      siteId,
+      employeeId,
+      date,
+      start: h(hour, minute),
+      durationMin: SITES.find((s) => s.id === siteId)!.durationMin,
+      status: date < today ? 'done' : 'planned',
+    }))
+  })
+  return { weekStart, employees: EMPLOYEES, sites: SITES, shifts, absences: [] }
 }
 
-/**
- * Merkitsee menneiden päivien suunnitellut (tekijälliset) vuorot tehdyiksi. Käytetään, kun
- * tallennettu tila avataan myöhempänä päivänä samalla viikolla.
- */
-export function closePastDays(data: ScheduleData, today: IsoDate): ScheduleData {
-  if (!data.shifts.some((s) => s.date < today && s.status === 'planned' && s.employeeId !== null)) return data
-  return {
-    ...data,
-    shifts: data.shifts.map((s) =>
-      s.date < today && s.status === 'planned' && s.employeeId !== null ? { ...s, status: 'done' } : s,
-    ),
-  }
+export function closePastDays(data: ScheduleData, today: string): ScheduleData {
+  const isPastPlanned = (s: Shift) => s.date < today && s.status === 'planned' && s.employeeId !== null
+  if (!data.shifts.some(isPastPlanned)) return data
+  return { ...data, shifts: data.shifts.map((s) => (isPastPlanned(s) ? { ...s, status: 'done' } : s)) }
 }
 
-export function createInitialState(weekStart: IsoDate, today: IsoDate): AppState {
+export function createInitialState(weekStart: string, today: string): AppState {
   return { version: STATE_VERSION, data: createSeedData(weekStart, today), log: [], undoStack: [] }
 }

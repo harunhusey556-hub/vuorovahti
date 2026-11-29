@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, formatHours, formatTime, parseTime, weekStartOf } from './time'
-import { travelMinutes } from './travel'
+import { travelMinutes } from './regions'
 
 describe('aika ja matka-aika', () => {
   it('viikko alkaa maanantaista myös sunnuntaina', () => {

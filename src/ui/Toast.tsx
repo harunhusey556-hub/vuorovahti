@@ -10,8 +10,8 @@ interface Props {
 export function Toast({ notice, onUndo, onClose }: Props) {
   useEffect(() => {
     if (!notice) return
-    const t = window.setTimeout(onClose, 7000)
-    return () => window.clearTimeout(t)
+    const timer = window.setTimeout(onClose, 7000)
+    return () => window.clearTimeout(timer)
   }, [notice, onClose])
 
   return (

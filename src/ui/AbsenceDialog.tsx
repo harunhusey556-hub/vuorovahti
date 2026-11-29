@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import type { Command, CommandResult } from '../domain/commands'
-import { getEmployee, getSite } from '../domain/lookup'
-import { formatDayMonth, formatRange, parseTime, weekdayLong } from '../domain/time'
+import type { Dispatch } from '../app/useSchedule'
+import { shiftsOpenedByAbsence } from '../domain/commands'
+import { getEmployee, getSite, shiftRange } from '../domain/schedule'
+import { formatDayMonth, parseTime, weekdayLong } from '../domain/time'
 import type { AbsenceReason, ScheduleData } from '../domain/types'
 import { Modal } from './Modal'
 
@@ -9,30 +10,21 @@ interface Props {
   data: ScheduleData
   employeeId: string
   date: string
-  dispatch: (command: Command) => CommandResult
+  dispatch: Dispatch
   onClose: () => void
 }
 
 export function AbsenceDialog({ data, employeeId, date, dispatch, onClose }: Props) {
   const employee = getEmployee(data, employeeId)
   const [reason, setReason] = useState<AbsenceReason>('sairas')
-  const [scope, setScope] = useState<'day' | 'from'>('day')
+  const [wholeDay, setWholeDay] = useState(true)
   const [time, setTime] = useState('12:00')
-  const fromMin = scope === 'day' ? 0 : parseTime(time)
-  const affected =
-    fromMin === null
-      ? []
-      : data.shifts
-          .filter(
-            (s) =>
-              s.employeeId === employeeId && s.date === date && s.status !== 'done' && s.start + s.durationMin > fromMin,
-          )
-          .sort((a, b) => a.start - b.start)
+  const fromMin = wholeDay ? 0 : parseTime(time)
+  const affected = fromMin === null ? [] : shiftsOpenedByAbsence(data, employeeId, date, fromMin)
 
   const save = () => {
     if (fromMin === null) return
-    const result = dispatch({ type: 'markAbsent', employeeId, date, fromMin, reason })
-    if (result.ok) onClose()
+    if (dispatch({ type: 'markAbsent', employeeId, date, fromMin, reason }).ok) onClose()
   }
 
   return (
@@ -61,12 +53,12 @@ export function AbsenceDialog({ data, employeeId, date, dispatch, onClose }: Pro
         <fieldset className="radio-group">
           <legend>Milloin</legend>
           <label>
-            <input type="radio" name="scope" checked={scope === 'day'} onChange={() => setScope('day')} /> Koko päivä
+            <input type="radio" name="scope" checked={wholeDay} onChange={() => setWholeDay(true)} /> Koko päivä
           </label>
           <label>
-            <input type="radio" name="scope" checked={scope === 'from'} onChange={() => setScope('from')} /> Alkaen klo
+            <input type="radio" name="scope" checked={!wholeDay} onChange={() => setWholeDay(false)} /> Alkaen klo
           </label>
-          {scope === 'from' && (
+          {!wholeDay && (
             <input
               type="time"
               step={300}
@@ -84,7 +76,7 @@ export function AbsenceDialog({ data, employeeId, date, dispatch, onClose }: Pro
             <ul className="small">
               {affected.map((s) => (
                 <li key={s.id}>
-                  {formatRange(s.start, s.start + s.durationMin)} {getSite(data, s.siteId).name}
+                  {shiftRange(s)} {getSite(data, s.siteId).name}
                 </li>
               ))}
             </ul>

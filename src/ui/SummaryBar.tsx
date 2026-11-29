@@ -1,9 +1,10 @@
-import { getShift, getSite } from '../domain/lookup'
+import { getShift, getSite } from '../domain/schedule'
 import type { DaySummary } from '../domain/summary'
 import { formatHours, formatTime } from '../domain/time'
 import type { ScheduleData } from '../domain/types'
+import { firstName } from './format'
 
-type Filter = 'open' | 'risk' | 'overtime'
+export type Filter = 'open' | 'risk' | 'overtime'
 
 interface Props {
   data: ScheduleData
@@ -43,7 +44,7 @@ export function SummaryBar({ data, summary, active, onToggle, onNewShift, newShi
       tone: summary.overtime.length > 0 ? 'warn' : 'ok',
       detail:
         summary.overtime.length > 0
-          ? summary.overtime.map((o) => `${o.name.split(' ')[0]} +${formatHours(o.hours - o.contract)}`).join(', ')
+          ? summary.overtime.map((o) => `${firstName(o.name)} +${formatHours(o.hours - o.contract)}`).join(', ')
           : 'kaikki sopimustuntien sisällä',
     },
   ]

@@ -3,21 +3,18 @@ import type { AppState } from '../domain/types'
 
 export const STORAGE_KEY = 'kotova-vuorodemo/state'
 
-/**
- * Lataa tilan selaimen localStoragesta. Jos tallennus puuttuu, on vanhaa versiota tai eri viikolta
- * (demo avataan myöhemmin), luodaan tuore esimerkkidata kuluvalle viikolle.
- */
-export function loadState(weekStart: string, today: string): AppState {
+function readSaved(): AppState | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw) as AppState
-      if (parsed.version === STATE_VERSION && parsed.data?.weekStart === weekStart) {
-        return { ...parsed, data: closePastDays(parsed.data, today) }
-      }
-    }
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as AppState | null
   } catch {
-    // Rikkinäinen tai estetty tallennus → aloitetaan alusta.
+    return null
+  }
+}
+
+export function loadState(weekStart: string, today: string): AppState {
+  const saved = readSaved()
+  if (saved?.version === STATE_VERSION && saved.data?.weekStart === weekStart) {
+    return { ...saved, data: closePastDays(saved.data, today) }
   }
   return createInitialState(weekStart, today)
 }
@@ -26,6 +23,6 @@ export function saveState(state: AppState): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
   } catch {
-    // Yksityinen selaustila tms. – demo toimii silti, tila ei vain säily.
+    // Yksityisessä selaustilassa tallennus voi olla estetty; demo toimii silti.
   }
 }

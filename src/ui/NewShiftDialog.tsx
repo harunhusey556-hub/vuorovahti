@@ -1,31 +1,28 @@
 import { useState } from 'react'
-import type { Command, CommandResult } from '../domain/commands'
-import { getSite } from '../domain/lookup'
+import type { Dispatch } from '../app/useSchedule'
+import { getSite } from '../domain/schedule'
 import { formatDayMonth, formatRange, parseTime, toInputTime, weekdayLong } from '../domain/time'
 import type { ScheduleData } from '../domain/types'
 import { hasErrors, validateShift } from '../domain/validation'
-import { IssueList } from './IssueList'
-import { Modal } from './Modal'
+import { DraftCheck, EmployeeSelect, StartTimeInput } from './fields'
 import { requirementsText } from './format'
+import { Modal } from './Modal'
 
 interface Props {
   data: ScheduleData
   date: string
-  dispatch: (command: Command) => CommandResult
+  dispatch: Dispatch
   onClose: () => void
 }
 
 export function NewShiftDialog({ data, date, dispatch, onClose }: Props) {
-  const firstSite = data.sites[0]!
-  const [siteId, setSiteId] = useState(firstSite.id)
+  const [siteId, setSiteId] = useState(data.sites[0]!.id)
   const [employeeId, setEmployeeId] = useState('')
-  const [time, setTime] = useState(toInputTime(firstSite.window.start))
+  const [time, setTime] = useState(toInputTime(data.sites[0]!.window.start))
   const site = getSite(data, siteId)
   const start = parseTime(time)
   const issues =
-    start === null
-      ? []
-      : validateShift(data, { siteId, employeeId: employeeId || null, date, start, durationMin: site.durationMin })
+    start === null ? [] : validateShift(data, { siteId, employeeId: employeeId || null, date, start, durationMin: site.durationMin })
   const blocked = start === null || hasErrors(issues)
   const warnings = issues.length > 0 && !blocked
 
@@ -36,14 +33,7 @@ export function NewShiftDialog({ data, date, dispatch, onClose }: Props) {
 
   const save = () => {
     if (start === null) return
-    const result = dispatch({
-      type: 'createShift',
-      siteId,
-      employeeId: employeeId || null,
-      date,
-      start,
-      acceptWarnings: warnings,
-    })
+    const result = dispatch({ type: 'createShift', siteId, employeeId: employeeId || null, date, start, acceptWarnings: warnings })
     if (result.ok) onClose()
   }
 
@@ -72,29 +62,9 @@ export function NewShiftDialog({ data, date, dispatch, onClose }: Props) {
           Kesto {site.durationMin} min · ikkuna {formatRange(site.window.start, site.window.end)} ({site.window.label}) ·{' '}
           {requirementsText(site)}
         </p>
-        <label>
-          Tekijä
-          <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
-            <option value="">— avoin (ei tekijää) —</option>
-            {data.employees.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Alkaa
-          <input type="time" step={300} value={time} onChange={(e) => setTime(e.target.value)} />
-        </label>
-        <div className="preview" aria-live="polite">
-          <h3 className="section-title">Tarkistus</h3>
-          {start === null ? (
-            <p className="text-warn">Anna kellonaika muodossa hh:mm.</p>
-          ) : (
-            <IssueList issues={issues} emptyText="Ei ristiriitoja." />
-          )}
-        </div>
+        <EmployeeSelect employees={data.employees} value={employeeId} onChange={setEmployeeId} />
+        <StartTimeInput value={time} onChange={setTime} />
+        <DraftCheck issues={issues} validTime={start !== null} />
       </div>
     </Modal>
   )

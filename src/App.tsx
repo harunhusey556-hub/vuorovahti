@@ -9,7 +9,7 @@ import { NewShiftDialog } from './ui/NewShiftDialog'
 import { OpenShiftsPanel } from './ui/OpenShiftsPanel'
 import { ScheduleBoard } from './ui/ScheduleBoard'
 import { ShiftDialog } from './ui/ShiftDialog'
-import { SummaryBar } from './ui/SummaryBar'
+import { SummaryBar, type Filter } from './ui/SummaryBar'
 import { Toast } from './ui/Toast'
 
 type DialogState =
@@ -24,7 +24,7 @@ export default function App() {
   const { state, dispatch, reset, notice, clearNotice } = useSchedule(weekStart, today)
   const [selectedDate, setSelectedDate] = useState(today)
   const [dialog, setDialog] = useState<DialogState>(null)
-  const [focusFilter, setFocusFilter] = useState<'open' | 'risk' | 'overtime' | null>(null)
+  const [focusFilter, setFocusFilter] = useState<Filter | null>(null)
   const data = state.data
   const summary = useMemo(() => summarizeDay(data, selectedDate), [data, selectedDate])
   const isPast = selectedDate < today
@@ -64,7 +64,7 @@ export default function App() {
         </div>
       </header>
 
-      <DayTabs weekStart={data.weekStart} today={today} selected={selectedDate} onSelect={setSelectedDate} data={data} />
+      <DayTabs today={today} selected={selectedDate} onSelect={setSelectedDate} data={data} />
 
       <SummaryBar
         data={data}
