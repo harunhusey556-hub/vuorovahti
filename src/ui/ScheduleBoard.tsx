@@ -34,9 +34,16 @@ export function ScheduleBoard({ data, date, isPast, compact, highlight, highligh
         <h2 id="board-title">{compact ? 'Päivä taustalla' : 'Päivän vuorot'}</h2>
         <span className="muted">{dayShifts.length} vuoroa</span>
       </div>
+      <div className="axis" aria-hidden="true">
+        {TICKS.map((h) => (
+          <span key={h} style={{ left: pct(h * 60 - DAY_START) }}>
+            {h}
+          </span>
+        ))}
+      </div>
       <div className="rows" role="list" aria-label="Vuorot työntekijöittäin">
         {open.length > 0 && (
-          <div className="row" role="listitem" aria-label="Avoimet vuorot">
+          <div className="row is-open" role="listitem" aria-label="Avoimet vuorot">
             <div className="who">
               Avoimet
               <small>{open.length} ilman tekijää</small>
@@ -57,13 +64,6 @@ export function ScheduleBoard({ data, date, isPast, compact, highlight, highligh
           >
             {dayShifts.filter((s) => s.employeeId === e.id).map(block)}
           </EmployeeRow>
-        ))}
-      </div>
-      <div className="axis" aria-hidden="true">
-        {TICKS.map((h) => (
-          <span key={h} style={{ left: pct(h * 60 - DAY_START) }}>
-            {h}
-          </span>
         ))}
       </div>
       <div className="key" aria-hidden="true">
