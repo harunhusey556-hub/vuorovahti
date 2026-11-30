@@ -7,3 +7,11 @@ coverage
 .DS_Store
 .vscode/*
 .idea
+BRIEF.md
+DONE.md
+VIDEOT.md
+CLEANUP-*.md
+DESIGN-*.md
+kuvat/
+audit-deepseek/
+POLISH-*.md
