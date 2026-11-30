@@ -220,6 +220,7 @@ button {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  overflow-y: auto;
   padding: 20px 12px 16px;
   border-right: 1px solid var(--line);
   background: var(--side);
@@ -381,6 +382,7 @@ main > .log {
 }
 
 .side-head h2 {
+  white-space: nowrap;
   font-size: 14px;
   font-weight: 600;
 }
@@ -650,8 +652,57 @@ main > .log {
 
 /* Aikataulu */
 
-.rows {
-  border-top: 1px solid var(--line);
+/* Taulukko: jäädytetty nimisarake vasemmalla, aikajana vierii sen alta. */
+
+.board {
+  --who: 180px;
+  --hour-min: 60px;
+  --row: 64px;
+  --head: 46px;
+}
+
+.board-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  scrollbar-width: none;
+}
+
+.board-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.board-grid {
+  min-width: calc(var(--who) + var(--hours) * var(--hour-min));
+}
+
+/* Oma vierityspalkki: näkyy vain, kun aikajana ei mahdu näytölle. */
+.scrollbar {
+  position: relative;
+  height: 24px;
+  margin: 0 0 2px var(--who);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.scrollbar::before,
+.scrollbar i {
+  position: absolute;
+  top: 8px;
+  height: 8px;
+  border-radius: 4px;
+  content: '';
+}
+
+.scrollbar::before {
+  right: 0;
+  left: 0;
+  background: var(--line);
+}
+
+.scrollbar i {
+  background: var(--accent);
 }
 
 .now {
@@ -665,27 +716,48 @@ main > .log {
 }
 
 .row {
-  display: grid;
-  grid-template-columns: var(--who) minmax(0, 1fr);
-  align-items: center;
-  min-height: 48px;
-  border-bottom: 1px solid var(--line);
+  display: flex;
+  min-height: var(--row);
+  border-bottom: 1px solid var(--grid);
+  background: var(--surface);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.corner,
+.who {
+  position: sticky;
+  left: 0;
+  flex: 0 0 var(--who);
+  width: var(--who);
+  border-right: 2px solid var(--line2);
+  background: var(--side);
 }
 
 .who {
+  z-index: 6;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   align-items: flex-start;
-  padding: 4px 8px 4px 0;
+  padding: 4px 10px 4px 12px;
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1.25;
 }
 
+.who.is-person {
+  padding-right: 20px;
+}
+
 .who small {
+  display: block;
   color: var(--muted);
   font-size: 12px;
   font-weight: 400;
+  line-height: 16px;
 }
 
 .who small.red,
@@ -693,65 +765,126 @@ main > .log {
   font-weight: 600;
 }
 
+.who small.red {
+  color: var(--red);
+}
+
+.who small.amber {
+  color: var(--amber);
+}
+
 .who-name {
   max-width: 100%;
   padding: 0;
-  overflow: hidden;
   border: 0;
   background: none;
+  font-weight: 600;
+  line-height: 20px;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
-.who-name:hover {
-  text-decoration: underline;
+/* Koko nimisolu avaa työntekijän ikkunan. */
+.who-name::after {
+  position: absolute;
+  inset: 0;
+  content: '';
 }
 
-.row-action {
-  margin-top: 2px;
-  font-size: 12px;
+.who-name:focus-visible {
+  outline: 0;
+}
+
+.who-name:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.who-more {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border-top: 2px solid var(--accent);
+  border-right: 2px solid var(--accent);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+/* Varjo kertoo, että vuoroja on vierinyt nimisarakkeen alle. */
+.who::before,
+.corner::before {
+  position: absolute;
+  top: 0;
+  bottom: -1px;
+  left: calc(100% + 2px);
+  width: 9px;
+  background: linear-gradient(90deg, rgb(23 32 29 / 17%), rgb(23 32 29 / 0%));
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+}
+
+.board-scroll.is-scrolled .who::before,
+.board-scroll.is-scrolled .corner::before {
+  opacity: 1;
 }
 
 .row:nth-child(even) {
   background: #f7f9f8;
 }
 
-.row.is-open .who {
-  color: var(--red);
-  font-weight: 600;
+.row:nth-child(even) .who {
+  background: #e9eeeb;
 }
 
-.row.is-absent {
+.row.is-open .who {
+  color: var(--red);
+}
+
+.row.is-absent,
+.row.is-absent .who {
   background: var(--red-soft);
 }
 
-.row.is-absent .who {
+.row.is-absent .who-name {
   color: var(--muted);
 }
 
-.row.is-highlighted {
+.row.is-highlighted,
+.row.is-highlighted .who {
   background: var(--amber-soft);
+}
+
+@media (hover: hover) {
+  .who.is-person:hover {
+    background: #dfe9e4;
+  }
+
+  .who.is-person:hover .who-name {
+    text-decoration: underline;
+  }
 }
 
 .track {
   position: relative;
-  z-index: 1;
-  align-self: stretch;
-  min-height: 66px;
-  container-type: inline-size;
-  border-left: 1px solid var(--grid);
+  z-index: 0;
+  isolation: isolate;
+  flex: 1;
+  min-width: 0;
   background: repeating-linear-gradient(90deg, transparent 0 calc(var(--hour) - 1px), var(--grid) calc(var(--hour) - 1px) var(--hour));
 }
 
 .blk {
   position: absolute;
-  top: 6px;
-  bottom: 6px;
+  top: 4px;
+  bottom: 4px;
   display: flex;
   flex-direction: column;
   margin-left: 1px;
-  padding: 3px 4px;
+  padding: 2px 3px;
   overflow: hidden;
   border: 1px solid var(--block-edge);
   border-radius: 4px;
@@ -884,24 +1017,42 @@ main > .log {
 }
 
 .axis {
-  position: relative;
-  height: 42px;
-  margin-left: var(--who);
+  display: flex;
+  height: var(--head);
+  border-bottom: 1px solid var(--line2);
+  background: var(--side);
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
-  container-type: inline-size;
 }
 
-.axis span {
+.corner {
+  z-index: 7;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 10px 6px 12px;
+  font-weight: 600;
+}
+
+.hours {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+  flex: 1;
+  min-width: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(var(--hour) - 1px), var(--line2) calc(var(--hour) - 1px) var(--hour));
+}
+
+.hours span {
   position: absolute;
-  bottom: 4px;
-  transform: translateX(-50%);
+  bottom: 5px;
+  padding-left: 5px;
 }
 
 .now-label {
   position: absolute;
-  top: 0;
+  top: 4px;
+  z-index: 1;
   padding: 1px 6px;
   transform: translateX(-50%);
   border-radius: 4px;
@@ -917,16 +1068,27 @@ main > .log {
   top: 100%;
   left: 50%;
   width: 2px;
-  height: 22px;
+  height: calc(var(--head) - 22px);
   margin-left: -1px;
   background: var(--accent);
   content: '';
 }
 
-@container (max-width: 300px) {
-  .axis span:nth-child(even) {
-    visibility: hidden;
-  }
+/* Akselin reunoilla merkintä pysyy kokonaan näkyvissä ja viiva sen reunassa. */
+.now-label.at-start {
+  transform: translateX(-1px);
+}
+
+.now-label.at-start::after {
+  left: 1px;
+}
+
+.now-label.at-end {
+  transform: translateX(calc(-100% + 1px));
+}
+
+.now-label.at-end::after {
+  left: calc(100% - 1px);
 }
 
 .key {
@@ -964,11 +1126,6 @@ main > .log {
 .main .board {
   margin-top: 26px;
 }
-
-.board {
-  --who: 180px;
-}
-
 
 /* Loki */
 
@@ -1018,6 +1175,8 @@ main > .log {
   place-items: center;
   padding: 16px;
   background: rgb(23 32 29 / 40%);
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
 }
 
 .modal {
@@ -1025,6 +1184,7 @@ main > .log {
   flex-direction: column;
   width: min(520px, 100%);
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   border: 1px solid var(--line2);
   border-radius: 10px;
   background: var(--surface);
@@ -1059,8 +1219,10 @@ main > .log {
 }
 
 .modal-body {
+  min-height: 0;
   padding: 14px 20px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .modal-footer {
@@ -1137,6 +1299,12 @@ main > .log {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.time-range input {
+  min-width: 0;
+  max-width: 11em;
+  flex: 1;
 }
 
 .radio-group {
@@ -1236,13 +1404,30 @@ main > .log {
 
 /* Kapeammat näytöt */
 
+@media (min-width: 1181px) {
+  /* 1440 px:n näytöllä koko päivä mahtuu ilman vieritystä. */
+  .board {
+    --hour-min: 56px;
+  }
+}
+
 @media (max-width: 1180px) {
   .app {
     grid-template-columns: 200px minmax(0, 1fr);
   }
+
+  .main {
+    padding-right: 24px;
+    padding-left: 24px;
+  }
+
+  .board {
+    --who: 156px;
+  }
 }
 
-@media (max-width: 640px) {
+/* Puhelin pystyssä ja vaakasuunnassa. */
+@media (max-width: 640px), (max-width: 960px) and (max-height: 500px) {
   .app {
     display: flex;
     flex-direction: column;
@@ -1304,6 +1489,7 @@ main > .log {
 
   .main {
     order: 1;
+    min-height: 0;
     padding: 18px 16px 24px;
   }
 
@@ -1379,79 +1565,49 @@ main > .log {
   }
 
   .board {
-    --who: 0px;
+    --who: 140px;
+    --row: 68px;
   }
 
   .board-scroll {
     margin: 0 -16px;
-    padding: 0 16px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-  }
-
-  .board-grid {
-    min-width: 900px;
+    border-width: 1px 0;
+    border-radius: 0;
   }
 
   .scrollbar {
-    position: relative;
-    height: 20px;
-    margin-bottom: 2px;
-    touch-action: none;
+    margin-left: calc(var(--who) - 8px);
   }
 
-  .scrollbar::before,
-  .scrollbar i {
-    position: absolute;
-    top: 7px;
+  .corner,
+  .who {
+    font-size: 13px;
+  }
+
+  .corner {
+    padding-left: 10px;
+    font-size: 12px;
+  }
+
+  .who {
+    padding-left: 10px;
+  }
+
+  .who.is-person {
+    padding-right: 17px;
+  }
+
+  .who-more {
+    right: 6px;
+    width: 6px;
     height: 6px;
-    border-radius: 3px;
-    content: '';
   }
 
-  .scrollbar::before {
-    right: 0;
-    left: 0;
-    background: var(--line);
+  .who small {
+    font-size: 11.5px;
   }
 
-  .scrollbar i {
-    background: var(--accent);
-  }
-
-  .who {
-    position: sticky;
-    left: 0;
-    width: calc(100vw - 32px);
-  }
-
-  .blk {
-    padding: 2px;
-    font-size: 11px;
-    line-height: 13px;
-  }
-
-  .row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .track {
-    min-height: 60px;
-  }
-
-  .who {
-    flex-flow: row wrap;
-    align-items: baseline;
-    gap: 2px 10px;
-    padding: 6px 0 2px;
-  }
-
-  .row-action {
-    margin: 0 0 0 auto;
-  }
-
-  .link,
-  .who-name {
+  .link {
     min-height: 28px;
   }
 
@@ -1497,6 +1653,47 @@ main > .log {
 
   .modal {
     max-height: 92vh;
+    max-height: 92dvh;
     border-radius: 12px 12px 0 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .board {
+    --who: 120px;
+  }
+}
+
+/* Kosketusnäytöt: isommat osuma-alueet; 16 px:n kentät, ettei iOS zoomaa. */
+@media (pointer: coarse) {
+  .btn,
+  .others .btn,
+  .demo-clock select {
+    min-height: 44px;
+  }
+
+  .modal-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .form .radio-group label {
+    min-height: 44px;
+  }
+
+  .form select,
+  .form input[type='time'],
+  .form input[type='text'] {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  /* iOS Safari välittää taustan napautuksen vain osoitinkursorin kanssa. */
+  .modal-backdrop {
+    cursor: pointer;
+  }
+
+  .modal {
+    cursor: auto;
   }
 }

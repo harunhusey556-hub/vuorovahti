@@ -56,8 +56,12 @@ export function useShiftDrag({ dayStart, span, onDrop }: Options) {
     const scroller = row.closest<HTMLElement>('.board-scroll')
     if (scroller && scroller.scrollWidth > scroller.clientWidth) {
       const view = scroller.getBoundingClientRect()
+      // Jäädytetty nimisarake peittää vasemman reunan, joten raja alkaa sen oikealta puolelta.
+      const edge = view.left + (row.querySelector<HTMLElement>('.who')?.offsetWidth ?? 0)
       if (x > view.right - 40) scroller.scrollLeft += 16
-      else if (x < view.left + 40) scroller.scrollLeft -= 16
+      else if (x < edge + 40) scroller.scrollLeft -= 16
+      // Nimisarakkeen päällä vuoro ei siirry sen alle piiloon jääneisiin aikoihin.
+      x = Math.max(x, edge)
     }
     const rect = track.getBoundingClientRect()
     const next = {

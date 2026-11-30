@@ -129,8 +129,6 @@ export default function App() {
       onShiftClick={showShift}
       onMoveShift={moveShift}
       onEmployeeClick={(employeeId) => setDialog({ kind: 'employee', employeeId })}
-      onMarkAbsent={(employeeId) => setDialog({ kind: 'absence', employeeId })}
-      onClearAbsence={(employeeId) => dispatch({ type: 'clearAbsence', employeeId, date: selectedDate })}
     />
   )
   const queue = open.length > 0 && <OpenShiftsPanel data={data} date={selectedDate} nowMin={nowMin} dispatch={dispatch} />
@@ -241,7 +239,19 @@ export default function App() {
       {dialog?.kind === 'absence' && (
         <AbsenceDialog data={data} employeeId={dialog.employeeId} date={selectedDate} dispatch={dispatch} onClose={close} />
       )}
-      {dialog?.kind === 'employee' && <EmployeeSheet data={data} employeeId={dialog.employeeId} date={selectedDate} onClose={close} />}
+      {dialog?.kind === 'employee' && (
+        <EmployeeSheet
+          data={data}
+          employeeId={dialog.employeeId}
+          date={selectedDate}
+          canEdit={!isPast}
+          onMarkAbsent={() => setDialog({ kind: 'absence', employeeId: dialog.employeeId })}
+          onClearAbsence={() => {
+            if (dispatch({ type: 'clearAbsence', employeeId: dialog.employeeId, date: selectedDate }).ok) close()
+          }}
+          onClose={close}
+        />
+      )}
 
       <Toast notice={notice} repeats={notice?.text === undoLabel} onClose={clearNotice} />
     </>

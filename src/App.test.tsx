@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { STORAGE_KEY } from './app/storage'
 
+async function openAbsence(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByRole('button', { name }))
+  await user.click(within(screen.getByRole('dialog', { name })).getByRole('button', { name: 'Merkitse poissa' }))
+}
+
 describe('poikkeustyönkulku (UI)', () => {
   beforeEach(() => {
     // Vain Date: user-event tarvitsee oikeat ajastimet.
@@ -22,7 +27,7 @@ describe('poikkeustyönkulku (UI)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Kaikki vuorot hoidossa' })).toBeInTheDocument()
     expect(screen.getByText(/^Keskiviikko 25\.11\. \(tänään\)$/)).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Merkitse poissa: Mikko Moppinen' }))
+    await openAbsence(user, 'Mikko Moppinen')
     const dialog = screen.getByRole('dialog', { name: 'Merkitse poissa: Mikko Moppinen' })
     expect(within(dialog).getByText('Avautuvat vuorot (3)')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Merkitse poissa ja avaa vuorot' }))
@@ -71,7 +76,7 @@ describe('poikkeustyönkulku (UI)', () => {
   it('jako kahdelle: Jussi sairaaksi → porraskäytävän vuoro Kaisalle ja Pertille → kumoa', async () => {
     const user = userEvent.setup()
     render(<App />)
-    await user.click(screen.getByRole('button', { name: 'Merkitse poissa: Jussi Harjanne' }))
+    await openAbsence(user, 'Jussi Harjanne')
     await user.click(screen.getByRole('button', { name: 'Merkitse poissa ja avaa vuorot' }))
 
     const exceptions = screen.getByRole('list', { name: 'Avoimet vuorot – kiireellisin ensin' })
@@ -120,7 +125,12 @@ describe('poikkeustyönkulku (UI)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Merkitse poissa ja avaa vuorot' }))
     expect(screen.queryByRole('button', { name: 'Merkitse Mikko sairaaksi' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Peru poissaolo: Mikko Moppinen' }))
+    await user.click(screen.getByRole('button', { name: 'Mikko Moppinen' }))
+    const sheet = screen.getByRole('dialog', { name: 'Mikko Moppinen' })
+    expect(within(sheet).getByText('Sairas koko päivän')).toBeInTheDocument()
+    expect(within(sheet).queryByRole('button', { name: 'Merkitse poissa' })).not.toBeInTheDocument()
+    await user.click(within(sheet).getByRole('button', { name: 'Peru poissaolo' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Kaikki vuorot hoidossa' })).toBeInTheDocument()
     const log = screen.getByRole('list', { name: 'Tapahtumat uusin ensin' })
     expect(within(log).getAllByRole('listitem')[0]).toHaveTextContent(/Poissaolo peruttu: Mikko Moppinen .* 3 vuoroa palautettiin/)
@@ -134,6 +144,60 @@ describe('poikkeustyönkulku (UI)', () => {
     expect(within(sheet).getByText('lattianhoito')).toBeInTheDocument()
     expect(within(sheet).getByText('SK-11, MK-4')).toBeInTheDocument()
     expect(within(sheet).getByText('18.00–19.30 Päiväkoti Satakieli')).toBeInTheDocument()
+  })
+
+  it('nimisolussa ei ole toimintoja; ikkuna avautuu näppäimistöllä ja sulkeutuu Esc:llä tai taustasta', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const row = screen.getByRole('listitem', { name: 'Mikko Moppinen' })
+    expect(within(row).queryByRole('button', { name: /poissa/i })).not.toBeInTheDocument()
+    const name = within(row).getByRole('button', { name: 'Mikko Moppinen' })
+    expect(name).toHaveAttribute('aria-haspopup', 'dialog')
+
+    name.focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('dialog', { name: 'Mikko Moppinen' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(name).toHaveFocus()
+
+    await user.keyboard(' ')
+    await user.click(screen.getByRole('dialog').parentElement!)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(name).toHaveFocus()
+
+    // Poissaolon lomakkeen sulkeminen palauttaa kohdistuksen samaan nimeen.
+    await user.keyboard('{Enter}')
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('dialog', { name: 'Merkitse poissa: Mikko Moppinen' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(name).toHaveFocus()
+  })
+
+  it('aikaväli ja lisätieto merkitään ikkunasta; solussa lyhyt tila, ikkunassa koko teksti', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await openAbsence(user, 'Mikko Moppinen')
+    await user.click(screen.getByRole('radio', { name: 'Muu poissaolo' }))
+    await user.type(screen.getByLabelText('Lisätieto (valinnainen)'), 'lääkäri')
+    await user.click(screen.getByRole('radio', { name: 'Aikavälillä' }))
+    await user.click(screen.getByRole('button', { name: 'Merkitse poissa ja avaa vuorot' }))
+
+    const row = screen.getByRole('listitem', { name: 'Mikko Moppinen' })
+    expect(within(row).getByText('Poissa')).toBeInTheDocument()
+    expect(within(row).getByText('klo 12.00–14.00')).toBeInTheDocument()
+    await user.click(within(row).getByRole('button', { name: 'Mikko Moppinen' }))
+    expect(within(screen.getByRole('dialog')).getByText('Poissa (lääkäri) klo 12.00–14.00')).toBeInTheDocument()
+  })
+
+  it('menneen päivän ikkunassa on vain tiedot', async () => {
+    vi.setSystemTime(new Date(2026, 10, 27, 6, 40))
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: /^ma\s?23\.11\./i }))
+    await user.click(screen.getByRole('button', { name: 'Mikko Moppinen' }))
+    const sheet = screen.getByRole('dialog', { name: 'Mikko Moppinen' })
+    expect(within(sheet).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Sulje'])
   })
 
   it('demon kellon voi siirtää, ja nyt-viiva seuraa sitä', async () => {

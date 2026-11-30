@@ -49,7 +49,16 @@ export function Modal({ title, onClose, children, footer }: Props) {
   }, [])
 
   return createPortal(
-    <div className="modal-backdrop" ref={backdrop} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div
+      className="modal-backdrop"
+      ref={backdrop}
+      onMouseDown={(e) => {
+        if (e.target !== e.currentTarget) return
+        // Ilman tätä painallus siirtäisi kohdistuksen pois sieltä, minne sulkeminen sen palauttaa.
+        e.preventDefault()
+        onClose()
+      }}
+    >
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <header className="modal-header">
           <h2 id={titleId}>{title}</h2>

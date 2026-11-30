@@ -23,11 +23,14 @@ export const isOpen = (shift: Shift) => shift.employeeId === null && shift.statu
 
 type AbsenceSpan = Pick<Absence, 'fromMin' | 'toMin'>
 
-export function absenceLabel({ reason, note, fromMin, toMin }: Pick<Absence, 'reason' | 'note'> & AbsenceSpan): string {
+export function absenceWhen({ fromMin, toMin }: AbsenceSpan): string {
+  return toMin !== undefined ? `klo ${formatRange(fromMin, toMin)}` : fromMin > 0 ? `klo ${formatTime(fromMin)} alkaen` : 'koko päivän'
+}
+
+export function absenceLabel(absence: Pick<Absence, 'reason' | 'note'> & AbsenceSpan): string {
+  const { reason, note } = absence
   const what = reason === 'sairas' ? 'sairas' : note ? `poissa (${note})` : 'poissa'
-  const when =
-    toMin !== undefined ? `klo ${formatRange(fromMin, toMin)}` : fromMin > 0 ? `klo ${formatTime(fromMin)} alkaen` : 'koko päivän'
-  return `${what} ${when}`
+  return `${what} ${absenceWhen(absence)}`
 }
 
 export function absenceCovers({ fromMin, toMin }: AbsenceSpan, start: number, end: number): boolean {

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import axe from 'axe-core'
 import { expect, it } from 'vitest'
@@ -12,7 +12,9 @@ it('saavutettavuus: perusnäkymä, päätösjono ja dialogi', async () => {
   const user = userEvent.setup()
   render(<App />)
   expect(await violations()).toEqual([])
-  await user.click(screen.getByRole('button', { name: 'Merkitse poissa: Mikko Moppinen' }))
+  await user.click(screen.getByRole('button', { name: 'Mikko Moppinen' }))
+  expect(await violations()).toEqual([])
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Merkitse poissa' }))
   expect(await violations()).toEqual([])
   await user.click(screen.getByRole('button', { name: 'Merkitse poissa ja avaa vuorot' }))
   expect(await violations()).toEqual([])
