@@ -52,6 +52,13 @@ export function useShiftDrag({ dayStart, span, onDrop }: Options) {
     const row = document.elementsFromPoint(x, y).find((el) => el instanceof HTMLElement && el.dataset.row) as HTMLElement | undefined
     const track = row?.querySelector('.track')
     if (!row || !track) return
+    // Vieritettävällä aikajanalla veto reunaan vierittää näkymää.
+    const scroller = row.closest<HTMLElement>('.board-scroll')
+    if (scroller && scroller.scrollWidth > scroller.clientWidth) {
+      const view = scroller.getBoundingClientRect()
+      if (x > view.right - 40) scroller.scrollLeft += 16
+      else if (x < view.left + 40) scroller.scrollLeft -= 16
+    }
     const rect = track.getBoundingClientRect()
     const next = {
       shiftId: p.shift.id,

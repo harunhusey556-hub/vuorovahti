@@ -1382,6 +1382,23 @@ main > .log {
     --who: 0px;
   }
 
+  .board-scroll {
+    margin: 0 -16px;
+    padding: 0 16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .board-grid {
+    min-width: 900px;
+  }
+
+  .who {
+    position: sticky;
+    left: 0;
+    width: calc(100vw - 32px);
+  }
+
   .blk {
     padding: 2px;
     font-size: 11px;
@@ -1393,7 +1410,7 @@ main > .log {
   }
 
   .track {
-    min-height: 50px;
+    min-height: 60px;
   }
 
   .who {

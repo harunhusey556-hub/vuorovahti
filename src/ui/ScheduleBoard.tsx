@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { absenceLabel, exceedsContract, getEmployee, getShift, getSite, shiftRange, shiftsOn, weeklyHours } from '../domain/schedule'
 import { formatHours, formatRange, formatTime } from '../domain/time'
 import type { Employee, ScheduleData, Shift } from '../domain/types'
@@ -58,6 +58,14 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highligh
   const showNow = nowMin !== undefined && nowMin > dayStart && nowMin < dayEnd
   const nowLine = showNow && <i className="now" style={{ left: pct(nowMin - dayStart) }} />
   const { target, handlers } = useShiftDrag({ dayStart, span, onDrop: onMoveShift })
+  const scrollRef = useRef<HTMLDivElement>(null)
+  // Kapealla näytöllä aikajana vierii sivuttain; aloitetaan nykyhetken kohdalta.
+  const scrollToNow = useEffectEvent(() => {
+    const el = scrollRef.current
+    if (!el || nowMin === undefined || el.scrollWidth <= el.clientWidth) return
+    el.scrollLeft = ((nowMin - dayStart) / span) * el.scrollWidth - el.clientWidth / 4
+  })
+  useEffect(() => scrollToNow(), [date])
   const dragged = target && getShift(data, target.shiftId)
   const draft = dragged && { ...dragged, employeeId: target.employeeId, start: target.start }
   const draftIssues = draft ? validateShift(data, draft) : []
@@ -106,38 +114,42 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highligh
           )}
         </span>
       </div>
-      <div className="axis" aria-hidden="true" ref={axisRef}>
-        {hours.map((h) => (
-          <span key={h} style={{ left: pct(h * 60 - dayStart) }}>
-            {h}
-          </span>
-        ))}
-        {showNow && (
-          <b className="now-label" style={{ left: pct(nowMin - dayStart) }}>
-            Nyt {formatTime(nowMin)}
-          </b>
-        )}
-      </div>
-      <div className="rows" role="list" aria-label="Vuorot työntekijöittäin">
-        {open.length > 0 && (
-          <div className="row is-open" role="listitem" aria-label="Avoimet vuorot">
-            <div className="who">
-              Avoimet
-              <small>{open.length} ilman tekijää</small>
-            </div>
-            <div className="track">
-              {nowLine}
-              {open.map(block)}
-            </div>
+      <div className="board-scroll" ref={scrollRef}>
+        <div className="board-grid">
+          <div className="axis" aria-hidden="true" ref={axisRef}>
+            {hours.map((h) => (
+              <span key={h} style={{ left: pct(h * 60 - dayStart) }}>
+                {h}
+              </span>
+            ))}
+            {showNow && (
+              <b className="now-label" style={{ left: pct(nowMin - dayStart) }}>
+                Nyt {formatTime(nowMin)}
+              </b>
+            )}
           </div>
-        )}
-        {data.employees.map((e) => (
-          <EmployeeRow key={e.id} data={data} employee={e} date={date} canEdit={canEdit} highlighted={highlightEmployees.includes(e.id)} {...actions}>
-            {nowLine}
-            {dayShifts.filter((s) => rowOf(s) === e.id).map(block)}
-            {target?.employeeId === e.id && ghost}
-          </EmployeeRow>
-        ))}
+          <div className="rows" role="list" aria-label="Vuorot työntekijöittäin">
+            {open.length > 0 && (
+              <div className="row is-open" role="listitem" aria-label="Avoimet vuorot">
+                <div className="who">
+                  Avoimet
+                  <small>{open.length} ilman tekijää</small>
+                </div>
+                <div className="track">
+                  {nowLine}
+                  {open.map(block)}
+                </div>
+              </div>
+            )}
+            {data.employees.map((e) => (
+              <EmployeeRow key={e.id} data={data} employee={e} date={date} canEdit={canEdit} highlighted={highlightEmployees.includes(e.id)} {...actions}>
+                {nowLine}
+                {dayShifts.filter((s) => rowOf(s) === e.id).map(block)}
+                {target?.employeeId === e.id && ghost}
+              </EmployeeRow>
+            ))}
+          </div>
+        </div>
       </div>
       <div className="key" aria-hidden="true">
         <span><i />Suunniteltu</span>
