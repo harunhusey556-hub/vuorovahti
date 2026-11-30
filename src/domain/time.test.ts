@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, formatHours, formatTime, parseTime, weekStartOf } from './time'
+import { addDays, formatHours, formatTime, isoWeek, parseTime, weekStartOf } from './time'
 
 describe('aika', () => {
   it('viikko alkaa maanantaista myös sunnuntaina ja vuodenvaihde toimii', () => {
@@ -13,5 +13,13 @@ describe('aika', () => {
     expect(parseTime('06:30')).toBe(390)
     expect(parseTime('25:00')).toBeNull()
     expect(formatHours(32.5)).toBe('32,5 h')
+  })
+
+  it('ISO-viikkonumero myös vuodenvaihteessa', () => {
+    expect(isoWeek('2026-11-30')).toBe(49)
+    expect(isoWeek('2021-01-04')).toBe(1)
+    expect(isoWeek('2024-12-30')).toBe(1)
+    expect(isoWeek('2027-01-04')).toBe(1)
+    expect(isoWeek('2026-12-28')).toBe(53)
   })
 })

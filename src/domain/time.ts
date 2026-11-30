@@ -28,6 +28,12 @@ export function weekStartOf(date: string): string {
   return addDays(date, dow === 0 ? -6 : 1 - dow)
 }
 
+export function isoWeek(date: string): number {
+  const thursday = parse(addDays(date, 3 - ((dayIndex(date) + 6) % 7)))
+  const jan1 = Date.UTC(thursday.getUTCFullYear(), 0, 1)
+  return Math.floor((thursday.getTime() - jan1) / (7 * 86_400_000)) + 1
+}
+
 export function weekDates(weekStart: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
 }

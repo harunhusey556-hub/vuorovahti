@@ -45,7 +45,6 @@ function scoreCandidate(data: ScheduleData, draft: ShiftDraft, employeeId: strin
   const issues = validateShift(data, { ...draft, employeeId }, { ignoreShiftIds })
   if (hasErrors(issues)) return { candidate: null, issues }
 
-  const ignore = draft.id ? [...ignoreShiftIds, draft.id] : ignoreShiftIds
   const reasons: Reason[] = [
     {
       ok: true,
@@ -59,7 +58,7 @@ function scoreCandidate(data: ScheduleData, draft: ShiftDraft, employeeId: strin
   ]
   let score = 70
 
-  const hoursAfter = weeklyHours(data, employeeId, ignore) + draft.durationMin / 60
+  const hoursAfter = weeklyHours(data, employeeId, ignoreShiftIds) + draft.durationMin / 60
   const left = employee.contractHoursWeek - hoursAfter
   if (left >= 0) {
     score += Math.min(left, 15)
@@ -73,7 +72,7 @@ function scoreCandidate(data: ScheduleData, draft: ShiftDraft, employeeId: strin
   }
 
   const previous = data.shifts
-    .filter((s) => s.employeeId === employeeId && s.date === draft.date && !ignore.includes(s.id) && shiftEnd(s) <= draft.start)
+    .filter((s) => s.employeeId === employeeId && s.date === draft.date && !ignoreShiftIds.includes(s.id) && shiftEnd(s) <= draft.start)
     .sort((a, b) => b.start - a.start)[0]
   const origin = previous ? getSite(data, previous.siteId).region : employee.homeRegion
   const travel = travelMinutes(origin, site.region)
@@ -155,6 +154,7 @@ function bestPair(a: Candidate[], b: Candidate[]): [Candidate, Candidate] | null
 // Aikaisin toimiva aloitus; samalla aloitusajalla rinnakkainen jako ennen peräkkäistä.
 export function findSplitOption(data: ScheduleData, shiftId: string): SplitOption | null {
   const shift = getShift(data, shiftId)
+  if (shift.durationMin < 30) return null
   const site = getSite(data, shift.siteId)
   const first = Math.round(shift.durationMin / 2 / 5) * 5
   const durations = [first, shift.durationMin - first] as const

@@ -1,5 +1,5 @@
 import { REGION_NAMES, travelMinutes } from './regions'
-import { exceedsContract, getEmployee, getSite, shiftEnd, weeklyHours } from './schedule'
+import { absenceLabel, exceedsContract, getEmployee, getSite, shiftEnd, weeklyHours } from './schedule'
 import { formatHours, formatRange, formatTime } from './time'
 import type { Issue, ScheduleData, Shift } from './types'
 
@@ -39,16 +39,7 @@ export function validateShift(data: ScheduleData, draft: ShiftDraft, options: Op
   const extra = (options.extraShifts ?? []).filter((s) => s.employeeId === employee.id)
 
   const absence = data.absences.find((a) => a.employeeId === employee.id && a.date === draft.date && end > a.fromMin)
-  if (absence) {
-    issues.push(
-      error(
-        'absent',
-        absence.fromMin === 0
-          ? `${employee.name} on poissa koko päivän.`
-          : `${employee.name} on poissa klo ${formatTime(absence.fromMin)} alkaen.`,
-      ),
-    )
-  }
+  if (absence) issues.push(error('absent', `${employee.name} ${absenceLabel(absence)}.`))
 
   for (const q of site.requiredQualifications) {
     if (!employee.qualifications.includes(q)) {

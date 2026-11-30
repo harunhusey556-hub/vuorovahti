@@ -15,10 +15,3 @@ export function shortSiteName(name: string): string {
   const word = name.split(/[ ,]+/).find((w) => w.length > 3) ?? name
   return word.length > 5 ? `${word.slice(0, 4)}.` : word
 }
-
-export function isoWeek(date: string): number {
-  const d = new Date(`${date}T12:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7))
-  const dayOfYear = (d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86_400_000 + 1
-  return Math.ceil(dayOfYear / 7)
-}

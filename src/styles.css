@@ -1275,7 +1275,7 @@ h1 {
     bottom: 64px;
   }
 
-  body:has(.undo-bar) .toast-success {
+  body:has(.undo-bar) .toast-info {
     display: none;
   }
 

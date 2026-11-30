@@ -1,6 +1,5 @@
-import { formatDayMonth, weekDates, weekdayShort } from '../domain/time'
+import { formatDayMonth, isoWeek, weekDates, weekdayShort } from '../domain/time'
 import type { ScheduleData } from '../domain/types'
-import { isoWeek } from './format'
 
 interface Props {
   today: string

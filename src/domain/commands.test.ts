@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { applyCommand, type Command } from './commands'
 import { buildCustomerMessage } from './customerMessage'
-import { getShift, openShiftsByUrgency } from './schedule'
+import { getShift, openShiftsByUrgency, shiftEnd } from './schedule'
 import { closePastDays } from './seed'
 import { summarizeDay } from './summary'
 import { findSplitOption } from './substitutes'
-import { MONDAY, miniData, mikkoSick, mustRun, run, seedState, shiftAt } from './testUtils'
+import { CTX, MONDAY, TUESDAY, miniData, mikkoSick, mustRun, run, seedState, shiftAt } from './testUtils'
 import type { AppState } from './types'
+import { validateShift } from './validation'
 
 const siteIds = (state: AppState) => openShiftsByUrgency(state.data, MONDAY).map((s) => s.siteId)
 
@@ -14,7 +16,7 @@ describe('poissaolo', () => {
     const state = mikkoSick()
     const open = openShiftsByUrgency(state.data, MONDAY)
     expect(open).toHaveLength(3)
-    expect(open.every((s) => s.openReason === 'Mikko Moppinen sairas' && s.openedFrom === 'e1')).toBe(true)
+    expect(open.every((s) => s.openReason === 'Mikko Moppinen sairas koko päivän' && s.openedFrom === 'e1')).toBe(true)
     expect(state.log.at(-1)).toMatchObject({ actor: 'Testaaja', at: '2026-11-23T06:40:00.000Z' })
     expect(state.log.at(-1)?.message).toMatch(/Mikko Moppinen sairas .* 3 vuoroa avautui/)
   })
@@ -49,8 +51,11 @@ describe('kiireellisyys ja yhteenveto', () => {
   it('yhteenveto: avoimet, riskissä olevat aikaikkunat ja ylityöriskit', () => {
     const state = mikkoSick()
     const summary = summarizeDay(state.data, MONDAY)
+    const atRisk = (ids: string[]) => ids.map((id) => getShift(state.data, id).siteId)
     expect(summary.openShiftIds).toHaveLength(3)
-    expect(summary.atRiskShiftIds.map((id) => getShift(state.data, id).siteId)).toEqual(['s1', 's6'])
+    // Hammasklinikan vuoro ratkeaa siirrolla, joten vain terveysasema on riskissä.
+    expect(atRisk(summary.atRiskShiftIds)).toEqual(['s1'])
+    expect(atRisk(summarizeDay(state.data, MONDAY, 19 * 60 + 5).atRiskShiftIds)).toEqual(['s1', 's4', 's6'])
     expect(summary.overtime.map((o) => o.name)).toEqual(['Kaisa Kiiltola'])
   })
 
@@ -94,7 +99,7 @@ describe('sijainen ja kumoa', () => {
   })
 
   it('jako kahdelle korvaa avoimen vuoron kahdella osalla ja on kumottavissa', () => {
-    const state: AppState = { version: 1, data: miniData(), log: [], undoStack: [] }
+    const state: AppState = { ...seedState(), data: miniData() }
     const option = findSplitOption(state.data, 'open')!
     const split = mustRun(state, { type: 'splitShift', shiftId: 'open', parts: option.parts })
     expect(split.data.shifts.find((s) => s.id === 'open')).toBeUndefined()
@@ -118,8 +123,8 @@ describe('normaali työnkulku', () => {
   it('siirto tarkistaa avaimet ja kirjaa ajan muutoksen', () => {
     const state = seedState()
     const dental = shiftAt(state.data, MONDAY, 's6', 'e1')
-    expect(run(state, { type: 'moveShift', shiftId: dental.id, employeeId: 'e4', start: dental.start }).ok).toBe(false)
-    const later = mustRun(state, { type: 'moveShift', shiftId: dental.id, employeeId: 'e1', start: 18 * 60 + 30 })
+    expect(run(state, { type: 'moveShift', shiftId: dental.id, employeeId: 'e4', date: MONDAY, start: dental.start }).ok).toBe(false)
+    const later = mustRun(state, { type: 'moveShift', shiftId: dental.id, employeeId: 'e1', date: MONDAY, start: 18 * 60 + 30 })
     expect(getShift(later.data, dental.id).start).toBe(18 * 60 + 30)
     expect(later.log.at(-1)?.message).toMatch(/klo 18\.00 → 18\.30/)
   })
@@ -139,5 +144,111 @@ describe('normaali työnkulku', () => {
     expect(statusOn('2026-11-24')).toEqual(new Set(['done']))
     expect(statusOn('2026-11-25')).toEqual(new Set(['planned']))
     expect(closePastDays(later, '2026-11-25')).toBe(later)
+  })
+})
+
+describe('osittainen poissaolo ja sen peruminen', () => {
+  const jussiFromNoon = () => mustRun(seedState(), { type: 'markAbsent', employeeId: 'e6', date: MONDAY, fromMin: 12 * 60, reason: 'sairas' })
+
+  it('kesken vuoron alkava poissaolo katkaisee vuoron: alkuosa jää, loppuosa avautuu', () => {
+    const state = jussiFromNoon()
+    const head = shiftAt(state.data, MONDAY, 's2', 'e6')
+    const tail = shiftAt(state.data, MONDAY, 's2', null)
+    expect([head.start, shiftEnd(head)]).toEqual([11 * 60, 12 * 60])
+    expect(tail).toMatchObject({ start: 12 * 60, durationMin: 30, openedFrom: 'e6', splitFrom: head.id })
+    expect(validateShift(state.data, head).map((i) => i.code)).not.toContain('absent')
+    expect(state.log.at(-1)?.message).toMatch(/Jussi Harjanne sairas klo 12\.00 alkaen .* 3 vuoroa avautui/)
+  })
+
+  it('peruminen palauttaa avoimet vuorot ja yhdistää katkaistun vuoron', () => {
+    const state = mustRun(jussiFromNoon(), { type: 'clearAbsence', employeeId: 'e6', date: MONDAY })
+    expect(state.data).toEqual(seedState().data)
+    expect(state.log.at(-1)?.message).toMatch(/^Poissaolo peruttu: Jussi Harjanne .* 3 vuoroa palautettiin/)
+    expect(mustRun(state, { type: 'undo' }).data).toEqual(jussiFromNoon().data)
+  })
+
+  it('peruminen ei vie sijaiselle jo annettua vuoroa', () => {
+    let state = mikkoSick()
+    const school = shiftAt(state.data, MONDAY, 's4', null)
+    state = mustRun(state, { type: 'assignSubstitute', shiftId: school.id, employeeId: 'e5' })
+    state = mustRun(state, { type: 'clearAbsence', employeeId: 'e1', date: MONDAY })
+    expect(getShift(state.data, school.id).employeeId).toBe('e5')
+    expect(openShiftsByUrgency(state.data, MONDAY)).toEqual([])
+    expect(run(state, { type: 'clearAbsence', employeeId: 'e1', date: MONDAY }).ok).toBe(false)
+  })
+
+  it('uusi merkintä korvaa aiemman eikä jätä vanhaa syytä avoimiin vuoroihin', () => {
+    const state = mustRun(jussiFromNoon(), { type: 'markAbsent', employeeId: 'e6', date: MONDAY, fromMin: 0, reason: 'sairas' })
+    const open = openShiftsByUrgency(state.data, MONDAY)
+    expect(open.map((s) => s.siteId).sort()).toEqual(['s2', 's7', 's8', 's8'])
+    expect(open.every((s) => s.openReason === 'Jussi Harjanne sairas koko päivän')).toBe(true)
+    expect(state.data.absences).toHaveLength(1)
+  })
+
+  it('alle puolen tunnin loppuosaa ei ehdoteta jaettavaksi', () => {
+    const state = mustRun(seedState(), { type: 'markAbsent', employeeId: 'e6', date: MONDAY, fromMin: 12 * 60 + 25, reason: 'muu' })
+    expect(findSplitOption(state.data, shiftAt(state.data, MONDAY, 's2', null).id)).toBeNull()
+  })
+})
+
+describe('reunatapaukset', () => {
+  it('id:t eivät toistu kumoamisen jälkeen', () => {
+    const command = { type: 'createShift' as const, siteId: 's8', employeeId: null, date: MONDAY, start: 10 * 60 }
+    const first = mustRun(seedState(), command)
+    const again = mustRun(mustRun(first, { type: 'undo' }), command)
+    const created = (state: AppState) => state.data.shifts.at(-1)!.id
+    expect(created(again)).not.toBe(created(first))
+    expect(new Set(again.log.map((l) => l.id)).size).toBe(again.log.length)
+  })
+
+  it('kumoamishistoria rajoitetaan 50 muutokseen', () => {
+    let state = seedState()
+    for (let i = 0; i < 55; i++) state = mustRun(state, { type: 'createShift', siteId: 's8', employeeId: null, date: MONDAY, start: 8 * 60 })
+    expect(state.undoStack).toHaveLength(50)
+  })
+
+  it('vuoron voi siirtää toiselle päivälle, mutta ei menneeseen eikä valmista', () => {
+    const state = seedState(TUESDAY)
+    const school = shiftAt(state.data, TUESDAY, 's4', 'e1')
+    const move = { type: 'moveShift' as const, shiftId: school.id, employeeId: 'e1', date: '2026-11-28', start: 15 * 60 + 30 }
+    const moved = mustRun(state, move)
+    expect(getShift(moved.data, school.id).date).toBe('2026-11-28')
+    expect(moved.log.at(-1)?.message).toMatch(/ti 24\.11\. → la 28\.11\./)
+    const onTuesday = (command: Command) => applyCommand(state, command, { ...CTX, today: TUESDAY })
+    expect(onTuesday({ ...move, date: MONDAY })).toMatchObject({ ok: false, message: 'Vuoroa ei voi siirtää menneelle päivälle.' })
+    const done = shiftAt(state.data, MONDAY, 's4', 'e1')
+    expect(onTuesday({ ...move, shiftId: done.id })).toMatchObject({ ok: false, message: 'Valmiiksi merkittyä vuoroa ei voi siirtää.' })
+  })
+
+  it('tulevaa vuoroa ei voi merkitä valmiiksi', () => {
+    const state = seedState()
+    const result = run(state, { type: 'markDone', shiftId: shiftAt(state.data, TUESDAY, 's1', 'e1').id })
+    expect(result).toMatchObject({ ok: false, message: 'Tulevaa vuoroa ei voi merkitä valmiiksi.' })
+  })
+
+  it('asiakasilmoitusta ei kirjata kahdesti', () => {
+    let state = mikkoSick()
+    const clinic = shiftAt(state.data, MONDAY, 's1', null)
+    state = mustRun(state, { type: 'markCustomerNotice', shiftId: clinic.id, message: 'x' })
+    expect(run(state, { type: 'markCustomerNotice', shiftId: clinic.id, message: 'x' }).ok).toBe(false)
+  })
+
+  it('jaon osa ei saa rikkoa aikaikkunaa eikä siirtymäaikaa', () => {
+    const state: AppState = { ...seedState(), data: miniData() }
+    const parts = (aStart: number, bStart: number) =>
+      [{ employeeId: 'a', start: aStart, durationMin: 60 }, { employeeId: 'b', start: bStart, durationMin: 60 }] as const
+    const outside = run(state, { type: 'splitShift', shiftId: 'open', parts: [...parts(9 * 60 + 30, 8 * 60)] })
+    expect(outside.ok).toBe(false)
+    if (!outside.ok) expect(outside.issues.map((i) => i.code)).toEqual(expect.arrayContaining(['window', 'overlap']))
+    const tooTight = run(state, { type: 'splitShift', shiftId: 'open', parts: [...parts(8 * 60, 8 * 60 + 10)] })
+    if (!tooTight.ok) expect(tooTight.issues.map((i) => i.code)).toContain('travel')
+    expect(tooTight.ok).toBe(false)
+  })
+
+  it('menneen päivän avoin vuoro suljetaan hoitamattomana', () => {
+    const { data } = mikkoSick()
+    const closed = closePastDays(data, TUESDAY)
+    expect(openShiftsByUrgency(closed, MONDAY)).toEqual([])
+    expect(shiftAt(closed, MONDAY, 's1', null)).toMatchObject({ status: 'done', openReason: 'Jäi hoitamatta' })
   })
 })

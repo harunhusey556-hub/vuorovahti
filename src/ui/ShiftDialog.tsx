@@ -34,7 +34,7 @@ export function ShiftDialog({ data, shiftId, dispatch, onClose }: Props) {
 
   const save = () => {
     if (start === null) return
-    const result = dispatch({ type: 'moveShift', shiftId, employeeId: employeeId || null, start, acceptWarnings: warnings })
+    const result = dispatch({ type: 'moveShift', shiftId, employeeId: employeeId || null, date: shift.date, start, acceptWarnings: warnings })
     if (result.ok) onClose()
   }
 

@@ -4,6 +4,7 @@ export type Qualification = 'sairaala' | 'lattianhoito'
 export interface Site {
   id: string
   name: string
+  shortName: string
   customer: string
   contactName: string
   address: string
@@ -66,9 +67,11 @@ export interface LogEntry {
 
 export interface AppState {
   version: number
+  // Kasvaa jokaisella muutoksella eikä palaa kumottaessa, joten id:t eivät toistu.
+  nextId: number
   data: ScheduleData
   log: LogEntry[]
-  undoStack: { label: string; data: ScheduleData }[]
+  undoStack: { label: string; date: string; data: ScheduleData }[]
 }
 
 export interface Issue {

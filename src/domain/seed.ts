@@ -1,79 +1,79 @@
 import { dayIndex, weekDates } from './time'
 import type { AppState, Employee, ScheduleData, Shift, Site } from './types'
 
-export const STATE_VERSION = 1
+export const STATE_VERSION = 2
 
 const h = (hh: number, mm = 0) => hh * 60 + mm
 
 const SITES: Site[] = [
   {
-    id: 's1', name: 'Terveysasema Kuusikko', customer: 'Kuusilahden terveyspalvelut', contactName: 'Hanna Hoitola',
+    id: 's1', name: 'Terveysasema Kuusikko', shortName: 'Terveysasema', customer: 'Kuusilahden terveyspalvelut', contactName: 'Hanna Hoitola',
     address: 'Lääkärinpolku 3', region: 'keskusta', durationMin: 120,
     requiredQualifications: ['sairaala'], accessKey: 'TA-1',
     window: { start: h(5, 30), end: h(8), label: 'Ennen vastaanoton avautumista klo 8' },
   },
   {
-    id: 's2', name: 'Hoivakoti Kaislikko', customer: 'Kaislikon hoivasäätiö', contactName: 'Rauni Rantanen',
+    id: 's2', name: 'Hoivakoti Kaislikko', shortName: 'Hoivakoti', customer: 'Kaislikon hoivasäätiö', contactName: 'Rauni Rantanen',
     address: 'Ruovikkotie 12', region: 'rantala', durationMin: 90,
     requiredQualifications: ['sairaala'], accessKey: 'KA-2',
     window: { start: h(9), end: h(15), label: 'Päiväsaikaan klo 9–15' },
   },
   {
-    id: 's3', name: 'Toimisto Lumivaara', customer: 'Lumivaara Konsultit', contactName: 'Olli Ohjelmoija',
+    id: 's3', name: 'Toimisto Lumivaara', shortName: 'Toimisto', customer: 'Lumivaara Konsultit', contactName: 'Olli Ohjelmoija',
     address: 'Pakkaskatu 7 B', region: 'keskusta', durationMin: 90,
     requiredQualifications: [], accessKey: 'LV-3',
     window: { start: h(6), end: h(8), label: 'Toimisto suljettu, valmista ennen klo 8' },
   },
   {
-    id: 's4', name: 'Mäntymäen koulu, liikuntasali', customer: 'Kuusilahden opetustoimi', contactName: 'Terhi Talonmies',
+    id: 's4', name: 'Mäntymäen koulu, liikuntasali', shortName: 'Koulu', customer: 'Kuusilahden opetustoimi', contactName: 'Terhi Talonmies',
     address: 'Kävyntie 21', region: 'mantymaki', durationMin: 120,
     requiredQualifications: ['lattianhoito'], accessKey: 'MK-4',
     window: { start: h(15, 30), end: h(21), label: 'Koulupäivän jälkeen' },
   },
   {
-    id: 's5', name: 'Kauppakeskus Pajupuisto', customer: 'Pajupuiston kiinteistöt', contactName: 'Kalle Kauppinen',
+    id: 's5', name: 'Kauppakeskus Pajupuisto', shortName: 'Kauppakeskus', customer: 'Pajupuiston kiinteistöt', contactName: 'Kalle Kauppinen',
     address: 'Pajukuja 1', region: 'tehdasalue', durationMin: 150,
     requiredQualifications: ['lattianhoito'], accessKey: null,
     window: { start: h(5), end: h(9), label: 'Ennen liikkeiden avautumista klo 9' },
   },
   {
-    id: 's6', name: 'Hammasklinikka Hymyhuone', customer: 'Hymyhuone', contactName: 'Hilla Hammaslahti',
+    id: 's6', name: 'Hammasklinikka Hymyhuone', shortName: 'Klinikka', customer: 'Hymyhuone', contactName: 'Hilla Hammaslahti',
     address: 'Poskihampaankatu 4', region: 'keskusta', durationMin: 60,
     requiredQualifications: ['sairaala'], accessKey: 'HH-6',
     window: { start: h(17), end: h(20), label: 'Vastaanoton sulkeuduttua klo 17' },
   },
   {
-    id: 's7', name: 'Tilitoimisto Numerola', customer: 'Numerola', contactName: 'Timo Tilinpäätös',
+    id: 's7', name: 'Tilitoimisto Numerola', shortName: 'Tilitoimisto', customer: 'Numerola', contactName: 'Timo Tilinpäätös',
     address: 'Saldokuja 9', region: 'kuusikallio', durationMin: 60,
     requiredQualifications: [], accessKey: 'NU-7',
     window: { start: h(16), end: h(19), label: 'Toimisto suljettu klo 16 jälkeen' },
   },
   {
-    id: 's8', name: 'As Oy Kuusenkerkkä', customer: 'As Oy Kuusenkerkkä', contactName: 'Isännöitsijä Iida Ilola',
+    id: 's8', name: 'As Oy Kuusenkerkkä', shortName: 'Taloyhtiö', customer: 'As Oy Kuusenkerkkä', contactName: 'Isännöitsijä Iida Ilola',
     address: 'Kerkkätie 5', region: 'kuusikallio', durationMin: 90,
     requiredQualifications: [], accessKey: 'KK-8',
     window: { start: h(8), end: h(16), label: 'Porraskäytävät klo 8–16 (melurajoitus)' },
   },
   {
-    id: 's9', name: 'Ravintola Puolukka', customer: 'Puolukan keittiö', contactName: 'Paula Paistinpannu',
+    id: 's9', name: 'Ravintola Puolukka', shortName: 'Ravintola', customer: 'Puolukan keittiö', contactName: 'Paula Paistinpannu',
     address: 'Marjarinne 2', region: 'rantala', durationMin: 90,
     requiredQualifications: [], accessKey: 'PU-9',
     window: { start: h(6), end: h(10, 30), label: 'Ennen lounasta, valmista klo 10.30' },
   },
   {
-    id: 's10', name: 'Kuntosali Voimala', customer: 'Voimala', contactName: 'Ville Venyttely',
+    id: 's10', name: 'Kuntosali Voimala', shortName: 'Kuntosali', customer: 'Voimala', contactName: 'Ville Venyttely',
     address: 'Punttikatu 8', region: 'tehdasalue', durationMin: 90,
     requiredQualifications: [], accessKey: 'VO-10',
     window: { start: h(10), end: h(15), label: 'Hiljainen aika klo 10–15' },
   },
   {
-    id: 's11', name: 'Päiväkoti Satakieli', customer: 'Satakielen päiväkoti', contactName: 'Sari Satukirja',
+    id: 's11', name: 'Päiväkoti Satakieli', shortName: 'Päiväkoti', customer: 'Satakielen päiväkoti', contactName: 'Sari Satukirja',
     address: 'Laululintujenpolku 6', region: 'mantymaki', durationMin: 90,
     requiredQualifications: [], accessKey: 'SK-11',
     window: { start: h(17, 30), end: h(21), label: 'Päiväkodin sulkeuduttua klo 17.30' },
   },
   {
-    id: 's12', name: 'Varastohalli Tehdaskatu', customer: 'Tehdaskadun logistiikka', contactName: 'Lauri Lavanen',
+    id: 's12', name: 'Varastohalli Tehdaskatu', shortName: 'Varasto', customer: 'Tehdaskadun logistiikka', contactName: 'Lauri Lavanen',
     address: 'Tehdaskatu 40', region: 'tehdasalue', durationMin: 120,
     requiredQualifications: ['lattianhoito'], accessKey: null,
     window: { start: h(12), end: h(18), label: 'Iltapäivisin klo 12–18' },
@@ -130,12 +130,14 @@ function createSeedData(weekStart: string, today: string): ScheduleData {
   return { weekStart, employees: EMPLOYEES, sites: SITES, shifts, absences: [] }
 }
 
+// Menneen päivän avoin vuoro suljetaan hoitamattomana, ettei se jää jonoon.
 export function closePastDays(data: ScheduleData, today: string): ScheduleData {
-  const isPastPlanned = (s: Shift) => s.date < today && s.status === 'planned' && s.employeeId !== null
+  const isPastPlanned = (s: Shift) => s.date < today && s.status === 'planned'
   if (!data.shifts.some(isPastPlanned)) return data
-  return { ...data, shifts: data.shifts.map((s) => (isPastPlanned(s) ? { ...s, status: 'done' } : s)) }
+  const close = (s: Shift): Shift => ({ ...s, status: 'done', ...(s.employeeId === null ? { openReason: 'Jäi hoitamatta' } : {}) })
+  return { ...data, shifts: data.shifts.map((s) => (isPastPlanned(s) ? close(s) : s)) }
 }
 
 export function createInitialState(weekStart: string, today: string): AppState {
-  return { version: STATE_VERSION, data: createSeedData(weekStart, today), log: [], undoStack: [] }
+  return { version: STATE_VERSION, nextId: 1, data: createSeedData(weekStart, today), log: [], undoStack: [] }
 }

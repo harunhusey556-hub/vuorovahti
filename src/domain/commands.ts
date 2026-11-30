@@ -1,4 +1,4 @@
-import { getEmployee, getShift, getSite, shiftEnd, shiftRange } from './schedule'
+import { absenceLabel, getEmployee, getShift, getSite, shiftEnd, shiftRange } from './schedule'
 import type { SplitPart } from './substitutes'
 import { formatDayMonth, formatTime, weekdayShort } from './time'
 import type { AbsenceReason, AppState, Issue, ScheduleData, Shift } from './types'
@@ -10,17 +10,19 @@ const MAX_UNDO = 50
 
 export type Command =
   | { type: 'createShift'; siteId: string; employeeId: string | null; date: string; start: number; acceptWarnings?: boolean }
-  | { type: 'moveShift'; shiftId: string; employeeId: string | null; start: number; acceptWarnings?: boolean }
+  | { type: 'moveShift'; shiftId: string; employeeId: string | null; date: string; start: number; acceptWarnings?: boolean }
   | { type: 'markDone'; shiftId: string }
   | { type: 'markAbsent'; employeeId: string; date: string; fromMin: number; reason: AbsenceReason }
+  | { type: 'clearAbsence'; employeeId: string; date: string }
   | { type: 'assignSubstitute'; shiftId: string; employeeId: string; start?: number; acceptWarnings?: boolean }
   | { type: 'splitShift'; shiftId: string; parts: [SplitPartInput, SplitPartInput]; acceptWarnings?: boolean }
   | { type: 'markCustomerNotice'; shiftId: string; message: string }
   | { type: 'undo' }
 
-// Aika ja tekijä tulevat kutsujalta, jotta applyCommand pysyy puhtaana ja testattavana.
+// Aika, päivä ja tekijä tulevat kutsujalta, jotta applyCommand pysyy puhtaana ja testattavana.
 interface CommandContext {
   now: string
+  today: string
   actor: string
 }
 
@@ -28,27 +30,34 @@ export type CommandResult =
   | { ok: true; state: AppState; message: string }
   | { ok: false; state: AppState; message: string; issues: Issue[]; needsConfirmation: boolean }
 
+const dayLabel = (date: string) => `${weekdayShort(date)} ${formatDayMonth(date)}`
+
 function shiftLabel(data: ScheduleData, shift: Pick<Shift, 'siteId' | 'date' | 'start' | 'durationMin'>): string {
-  return `${getSite(data, shift.siteId).name} ${weekdayShort(shift.date)} ${formatDayMonth(shift.date)} ${shiftRange(shift)}`
+  return `${getSite(data, shift.siteId).name} ${dayLabel(shift.date)} ${shiftRange(shift)}`
 }
 
 function nameOf(data: ScheduleData, employeeId: string | null): string {
   return employeeId ? getEmployee(data, employeeId).name : 'avoin'
 }
 
+// Jos poissaolo alkaa kesken vuoron, avautuu vain loppuosa; alkuosa jää tekijälle.
 export function shiftsOpenedByAbsence(data: ScheduleData, employeeId: string, date: string, fromMin: number): Shift[] {
   return data.shifts
     .filter((s) => s.employeeId === employeeId && s.date === date && s.status !== 'done' && shiftEnd(s) > fromMin)
+    .map((s) => (s.start >= fromMin ? s : { ...s, start: fromMin, durationMin: shiftEnd(s) - fromMin }))
     .sort((a, b) => a.start - b.start)
 }
 
-function withLog(state: AppState, message: string, ctx: CommandContext, data: ScheduleData, undoStack: AppState['undoStack']): CommandResult {
-  const entry = { id: `log-${state.log.length + 1}`, at: ctx.now, actor: ctx.actor, message }
-  return { ok: true, message, state: { ...state, data, log: [...state.log, entry], undoStack } }
-}
-
-function commit(state: AppState, data: ScheduleData, message: string, ctx: CommandContext): CommandResult {
-  return withLog(state, message, ctx, data, [...state.undoStack, { label: message, data: state.data }].slice(-MAX_UNDO))
+function commit(
+  state: AppState,
+  data: ScheduleData,
+  message: string,
+  ctx: CommandContext,
+  date: string,
+  undoStack = [...state.undoStack, { label: message, date, data: state.data }].slice(-MAX_UNDO),
+): CommandResult {
+  const entry = { id: `log-${state.nextId}`, at: ctx.now, actor: ctx.actor, message }
+  return { ok: true, message, state: { ...state, nextId: state.nextId + 1, data, log: [...state.log, entry], undoStack } }
 }
 
 function reject(state: AppState, message: string, issues: Issue[] = []): CommandResult {
@@ -61,7 +70,7 @@ function gate(state: AppState, issues: Issue[], acceptWarnings?: boolean): Comma
   return null
 }
 
-const nextShiftId = (state: AppState, suffix: string) => `sh-${state.log.length + 1}${suffix}`
+const newId = (state: AppState, prefix: string) => `${prefix}-${state.nextId}`
 
 function replaceShift(data: ScheduleData, shift: Shift): ScheduleData {
   return { ...data, shifts: data.shifts.map((s) => (s.id === shift.id ? shift : s)) }
@@ -75,16 +84,35 @@ function reassigned(shift: Shift, employeeId: string | null, start: number): Shi
   return next
 }
 
+// Palauttaa poissaolon avaamat, yhä avoimet vuorot tekijälleen ja yhdistää katkaistun vuoron takaisin.
+function withoutAbsence(data: ScheduleData, employeeId: string, date: string) {
+  let shifts = data.shifts
+  let restored = 0
+  for (const open of data.shifts) {
+    if (open.openedFrom !== employeeId || open.date !== date || open.employeeId !== null) continue
+    restored++
+    const head = shifts.find(
+      (s) => s.id === open.splitFrom && s.employeeId === employeeId && s.status === 'planned' && shiftEnd(s) === open.start,
+    )
+    shifts = head
+      ? shifts.filter((s) => s.id !== open.id).map((s) => (s === head ? { ...s, durationMin: s.durationMin + open.durationMin } : s))
+      : shifts.map((s) => (s === open ? reassigned(open, employeeId, open.start) : s))
+  }
+  const absences = data.absences.filter((a) => !(a.employeeId === employeeId && a.date === date))
+  return { data: { ...data, shifts, absences }, restored }
+}
+
 export function applyCommand(state: AppState, command: Command, ctx: CommandContext): CommandResult {
   const { data } = state
   switch (command.type) {
     case 'undo': {
       const last = state.undoStack.at(-1)
       if (!last) return reject(state, 'Ei kumottavia muutoksia.')
-      return withLog(state, `Kumottu: ${last.label}`, ctx, last.data, state.undoStack.slice(0, -1))
+      return commit(state, last.data, `Kumottu: ${last.label}`, ctx, last.date, state.undoStack.slice(0, -1))
     }
 
     case 'createShift': {
+      if (command.date < ctx.today) return reject(state, 'Mennyttä päivää ei voi suunnitella.')
       const site = getSite(data, command.siteId)
       const draft: ShiftDraft = {
         siteId: site.id,
@@ -96,7 +124,7 @@ export function applyCommand(state: AppState, command: Command, ctx: CommandCont
       const blocked = gate(state, validateShift(data, draft), command.acceptWarnings)
       if (blocked) return blocked
       const shift: Shift = {
-        id: nextShiftId(state, 'n'),
+        id: newId(state, 'sh'),
         ...draft,
         status: 'planned',
         ...(command.employeeId === null ? { openReason: 'Uusi vuoro ilman tekijää' } : {}),
@@ -106,13 +134,15 @@ export function applyCommand(state: AppState, command: Command, ctx: CommandCont
         { ...data, shifts: [...data.shifts, shift] },
         `Uusi vuoro: ${shiftLabel(data, shift)} → ${nameOf(data, shift.employeeId)}`,
         ctx,
+        shift.date,
       )
     }
 
     case 'moveShift': {
       const shift = getShift(data, command.shiftId)
       if (shift.status === 'done') return reject(state, 'Valmiiksi merkittyä vuoroa ei voi siirtää.')
-      const updated = reassigned(shift, command.employeeId, command.start)
+      if (command.date < ctx.today) return reject(state, 'Vuoroa ei voi siirtää menneelle päivälle.')
+      const updated = { ...reassigned(shift, command.employeeId, command.start), date: command.date }
       if (command.employeeId === null) updated.openReason = 'Siirretty avoimeksi'
       const blocked = gate(state, validateShift(data, updated), command.acceptWarnings)
       if (blocked) return blocked
@@ -120,42 +150,66 @@ export function applyCommand(state: AppState, command: Command, ctx: CommandCont
       if (shift.employeeId !== command.employeeId) {
         changes.push(`${nameOf(data, shift.employeeId)} → ${nameOf(data, command.employeeId)}`)
       }
+      if (shift.date !== command.date) changes.push(`${dayLabel(shift.date)} → ${dayLabel(command.date)}`)
       if (shift.start !== command.start) changes.push(`klo ${formatTime(shift.start)} → ${formatTime(command.start)}`)
       if (changes.length === 0) return reject(state, 'Ei muutoksia.')
-      return commit(state, replaceShift(data, updated), `Siirto: ${shiftLabel(data, shift)}: ${changes.join(', ')}`, ctx)
+      return commit(state, replaceShift(data, updated), `Siirto: ${shiftLabel(data, shift)}: ${changes.join(', ')}`, ctx, command.date)
     }
 
     case 'markDone': {
       const shift = getShift(data, command.shiftId)
       if (shift.employeeId === null) return reject(state, 'Avointa vuoroa ei voi merkitä valmiiksi.')
       if (shift.status === 'done') return reject(state, 'Vuoro on jo valmis.')
+      if (shift.date > ctx.today) return reject(state, 'Tulevaa vuoroa ei voi merkitä valmiiksi.')
       return commit(
         state,
         replaceShift(data, { ...shift, status: 'done' }),
         `Valmis: ${shiftLabel(data, shift)} (${nameOf(data, shift.employeeId)})`,
         ctx,
+        shift.date,
       )
     }
 
     case 'markAbsent': {
       const { employeeId, date, fromMin, reason } = command
+      if (date < ctx.today) return reject(state, 'Mennyttä päivää ei voi muuttaa.')
       const employee = getEmployee(data, employeeId)
-      const reasonText = reason === 'sairas' ? 'sairas' : 'poissa'
-      const from = fromMin === 0 ? null : `klo ${formatTime(fromMin)} alkaen`
-      const openReason = from ? `${employee.name} ${reasonText} ${from}` : `${employee.name} ${reasonText}`
-      const opened = new Set(shiftsOpenedByAbsence(data, employeeId, date, fromMin).map((s) => s.id))
-      const absences = [
-        ...data.absences.filter((a) => !(a.employeeId === employeeId && a.date === date)),
-        { id: `ab-${state.log.length + 1}`, employeeId, date, fromMin, reason },
-      ]
-      const shifts = data.shifts.map((s) => (opened.has(s.id) ? { ...s, employeeId: null, openReason, openedFrom: employeeId } : s))
-      const summary = opened.size === 0 ? 'ei avautuvia vuoroja' : `${opened.size} vuoroa avautui`
+      const label = absenceLabel({ reason, fromMin })
+      // Uusi merkintä korvaa aiemman: ensin palautetaan aiemman avaamat vuorot.
+      const base = withoutAbsence(data, employeeId, date).data
+      const opened = shiftsOpenedByAbsence(base, employeeId, date, fromMin)
+      const openFields = { employeeId: null, openReason: `${employee.name} ${label}`, openedFrom: employeeId }
+      let shifts = base.shifts
+      for (const part of opened) {
+        const original = getShift(base, part.id)
+        shifts =
+          part.start === original.start
+            ? shifts.map((s) => (s.id === part.id ? { ...s, ...openFields } : s))
+            : [
+                ...shifts.map((s) => (s.id === part.id ? { ...s, durationMin: fromMin - s.start } : s)),
+                { ...part, ...openFields, id: newId(state, 'sh'), splitFrom: part.id },
+              ]
+      }
+      const absences = [...base.absences, { id: newId(state, 'ab'), employeeId, date, fromMin, reason }]
+      const summary = opened.length === 0 ? 'ei avautuvia vuoroja' : `${opened.length} vuoroa avautui`
       return commit(
         state,
-        { ...data, absences, shifts },
-        `Poissaolo: ${employee.name} ${reasonText} ${weekdayShort(date)} ${formatDayMonth(date)} (${from ?? 'koko päivä'}) – ${summary}`,
+        { ...base, absences, shifts },
+        `Poissaolo: ${employee.name} ${label} ${dayLabel(date)} – ${summary}`,
         ctx,
+        date,
       )
+    }
+
+    case 'clearAbsence': {
+      const { employeeId, date } = command
+      if (date < ctx.today) return reject(state, 'Mennyttä päivää ei voi muuttaa.')
+      if (!data.absences.some((a) => a.employeeId === employeeId && a.date === date)) {
+        return reject(state, 'Poissaoloa ei ole merkitty.')
+      }
+      const { data: next, restored } = withoutAbsence(data, employeeId, date)
+      const summary = restored === 0 ? 'ei palautettavia vuoroja' : `${restored} vuoroa palautettiin`
+      return commit(state, next, `Poissaolo peruttu: ${nameOf(data, employeeId)} ${dayLabel(date)} – ${summary}`, ctx, date)
     }
 
     case 'assignSubstitute': {
@@ -172,6 +226,7 @@ export function applyCommand(state: AppState, command: Command, ctx: CommandCont
         replaceShift(data, updated),
         `Sijainen: ${nameOf(data, command.employeeId)} → ${shiftLabel(data, shift)}${moved}${why}`,
         ctx,
+        shift.date,
       )
     }
 
@@ -184,7 +239,7 @@ export function applyCommand(state: AppState, command: Command, ctx: CommandCont
         return reject(state, 'Osien kestojen summa ei vastaa alkuperäistä vuoroa.')
       }
       const part = (p: SplitPartInput, suffix: string): Shift => ({
-        id: nextShiftId(state, suffix),
+        id: `${newId(state, 'sh')}${suffix}`,
         siteId: shift.siteId,
         date: shift.date,
         employeeId: p.employeeId,
@@ -206,17 +261,20 @@ export function applyCommand(state: AppState, command: Command, ctx: CommandCont
         { ...data, shifts: [...data.shifts.filter((s) => s.id !== shift.id), pa, pb] },
         `Jaettu kahdelle: ${shiftLabel(data, shift)} → ${nameOf(data, pa.employeeId)} ${shiftRange(pa)} + ${nameOf(data, pb.employeeId)} ${shiftRange(pb)}`,
         ctx,
+        shift.date,
       )
     }
 
     case 'markCustomerNotice': {
       const shift = getShift(data, command.shiftId)
       if (shift.employeeId !== null) return reject(state, 'Vuorolla on tekijä – ilmoitusta ei tarvita.')
+      if (shift.customerNotice) return reject(state, 'Asiakkaalle on jo merkitty ilmoitus.')
       return commit(
         state,
         replaceShift(data, { ...shift, customerNotice: { message: command.message } }),
         `Asiakkaalle ilmoitettava: ${shiftLabel(data, shift)} (viestipohja luotu, ei lähetetty)`,
         ctx,
+        shift.date,
       )
     }
   }

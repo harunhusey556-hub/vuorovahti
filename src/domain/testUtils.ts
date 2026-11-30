@@ -3,7 +3,8 @@ import { createInitialState } from './seed'
 import type { AppState, Employee, ScheduleData, Site } from './types'
 
 export const MONDAY = '2026-11-23'
-export const CTX = { now: '2026-11-23T06:40:00.000Z', actor: 'Testaaja' }
+export const TUESDAY = '2026-11-24'
+export const CTX = { now: '2026-11-23T06:40:00.000Z', today: MONDAY, actor: 'Testaaja' }
 
 export const seedState = (today = MONDAY) => createInitialState(MONDAY, today)
 
@@ -27,7 +28,7 @@ export function shiftAt(data: ScheduleData, date: string, siteId: string, employ
 // A ja B ovat vapaina vain klo 8–9 ja C koko aamun varattu, joten avoimen vuoron voi vain jakaa.
 export function miniData(): ScheduleData {
   const site = (id: string, start: number, end: number, durationMin: number): Site => ({
-    id, name: `Kohde ${id}`, customer: 'Testi', contactName: 'Testi Asiakas', address: 'Testitie 1',
+    id, name: `Kohde ${id}`, shortName: id, customer: 'Testi', contactName: 'Testi Asiakas', address: 'Testitie 1',
     region: 'keskusta', durationMin, requiredQualifications: [], accessKey: null,
     window: { start, end, label: 'Testi-ikkuna' },
   })

@@ -1,5 +1,5 @@
-import { formatRange, isInWeek } from './time'
-import type { Employee, ScheduleData, Shift } from './types'
+import { formatRange, formatTime, isInWeek } from './time'
+import type { Absence, Employee, ScheduleData, Shift } from './types'
 
 function find<T extends { id: string }>(items: T[], id: string, what: string): T {
   const item = items.find((i) => i.id === id)
@@ -17,6 +17,12 @@ export function shiftEnd(shift: Pick<Shift, 'start' | 'durationMin'>): number {
 
 export function shiftRange(shift: Pick<Shift, 'start' | 'durationMin'>): string {
   return formatRange(shift.start, shiftEnd(shift))
+}
+
+export const isOpen = (shift: Shift) => shift.employeeId === null && shift.status === 'planned'
+
+export function absenceLabel({ reason, fromMin }: Pick<Absence, 'reason' | 'fromMin'>): string {
+  return `${reason === 'sairas' ? 'sairas' : 'poissa'} ${fromMin > 0 ? `klo ${formatTime(fromMin)} alkaen` : 'koko päivän'}`
 }
 
 export function shiftsOn(data: ScheduleData, date: string): Shift[] {
@@ -43,7 +49,7 @@ export function latestStart(data: ScheduleData, shift: Shift): number {
 
 export function openShiftsByUrgency(data: ScheduleData, date: string): Shift[] {
   return data.shifts
-    .filter((s) => s.date === date && s.employeeId === null)
+    .filter((s) => s.date === date && isOpen(s))
     .sort(
       (a, b) =>
         Number(Boolean(a.customerNotice)) - Number(Boolean(b.customerNotice)) ||
