@@ -1,5 +1,6 @@
 import { formatDayMonth, weekDates, weekdayShort } from '../domain/time'
 import type { ScheduleData } from '../domain/types'
+import { isoWeek } from './format'
 
 interface Props {
   today: string
@@ -10,24 +11,28 @@ interface Props {
 
 export function DayTabs({ today, selected, onSelect, data }: Props) {
   return (
-    <nav className="daytabs" aria-label="Viikon päivät">
+    <nav className="days" aria-label="Viikon päivät">
+      <p className="days-week">Viikko {isoWeek(data.weekStart)}</p>
       {weekDates(data.weekStart).map((date) => {
-        const open = data.shifts.filter((s) => s.date === date && s.employeeId === null && !s.customerNotice).length
+        const shifts = data.shifts.filter((s) => s.date === date)
+        const open = shifts.filter((s) => s.employeeId === null && !s.customerNotice).length
         return (
           <button
             key={date}
             type="button"
-            className={`daytab${date === selected ? ' is-selected' : ''}${date < today ? ' is-past' : ''}`}
+            className={`day${date === selected ? ' is-selected' : ''}${date < today ? ' is-past' : ''}`}
             aria-current={date === selected ? 'date' : undefined}
             onClick={() => onSelect(date)}
           >
-            <span className="daytab-wd">{weekdayShort(date)}</span>
-            <span className="daytab-date">{formatDayMonth(date)}</span>
-            {date === today && <span className="daytab-today">tänään</span>}
-            {open > 0 && (
-              <span className="daytab-badge" aria-label={`${open} avointa vuoroa`}>
+            <b>{weekdayShort(date)}</b>
+            <span>{formatDayMonth(date)}</span>
+            {open > 0 ? (
+              <small className="day-open" aria-label={`${open} avointa vuoroa`}>
                 {open}
-              </span>
+                <span> avointa</span>
+              </small>
+            ) : (
+              <small aria-label={`${shifts.length} vuoroa`}>{shifts.length}</small>
             )}
           </button>
         )

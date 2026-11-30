@@ -1,48 +1,33 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { Dispatch } from '../app/useSchedule'
 import { buildCustomerMessage } from '../domain/customerMessage'
 import { getSite, latestStart, openShiftsByUrgency, shiftRange } from '../domain/schedule'
 import { findRescheduleOptions, findSplitOption, rankSubstitutes, type Reason } from '../domain/substitutes'
-import { formatDayMonth, formatRange, formatTime, weekdayLong } from '../domain/time'
+import { formatRange, formatTime } from '../domain/time'
 import type { Issue, ScheduleData, Shift } from '../domain/types'
+import { Icon } from './Icon'
 import { firstName, requirementsText } from './format'
 
-interface Props {
-  data: ScheduleData
-  date: string
-  dispatch: Dispatch
+interface Option {
+  employeeId: string
+  employeeName: string
+  score: number
+  reasons: Reason[]
+  warnings: Issue[]
+  start?: number
 }
 
-export function OpenShiftsPanel({ data, date, dispatch }: Props) {
-  const open = openShiftsByUrgency(data, date)
-  const pending = open.filter((s) => !s.customerNotice).length
+type Panel = 'others' | 'excluded' | 'message' | null
 
+export function OpenShiftsPanel({ data, date, dispatch }: { data: ScheduleData; date: string; dispatch: Dispatch }) {
   return (
-    <>
-      <div className="panel-head">
-        <h2 id="exceptions-title">Avoimet vuorot – kiireellisin ensin</h2>
-        <span className={`pill ${pending > 0 ? 'pill-warn' : 'pill-ok'}`}>{pending} ratkaisematta</span>
-      </div>
-      {open.length === 0 ? (
-        <div className="empty">
-          <p>
-            <strong>Ei avoimia vuoroja {weekdayLong(date)}na {formatDayMonth(date)}.</strong>
-          </p>
-          <p className="muted">
-            Kun joku ilmoittaa sairastuneensa, valitse hänen riviltään <em>Merkitse poissa</em>. Avautuvat vuorot ilmestyvät tähän
-            sijaisehdotuksineen.
-          </p>
-        </div>
-      ) : (
-        <ol className="open-list">
-          {open.map((shift) => (
-            <li key={shift.id}>
-              <OpenShiftCard data={data} shift={shift} dispatch={dispatch} />
-            </li>
-          ))}
-        </ol>
-      )}
-    </>
+    <ol className="queue" aria-label="Avoimet vuorot – kiireellisin ensin">
+      {openShiftsByUrgency(data, date).map((shift) => (
+        <li key={shift.id}>
+          <OpenShift data={data} shift={shift} dispatch={dispatch} />
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -50,40 +35,38 @@ function Reasons({ reasons }: { reasons: Reason[] }) {
   return (
     <ul className="reasons">
       {reasons.map((r, i) => (
-        <li key={i} className={r.ok ? 'reason-ok' : 'reason-warn'}>
-          <span aria-hidden="true">{r.ok ? '✓' : '⚠'}</span> {r.text}
+        <li key={i} className={r.ok ? undefined : 'is-warn'}>
+          <Icon name={r.ok ? 'check' : 'alert'} />
+          {r.text}
         </li>
       ))}
     </ul>
   )
 }
 
-function Score({ value }: { value: number }) {
+function Way({ ok, title, children }: { ok: boolean; title: string; children: ReactNode }) {
   return (
-    <span className="score" title="Sopivuuspisteet 0–100">
-      <span className="score-bar">
-        <span style={{ width: `${value}%` }} />
-      </span>
-      <span className="score-num">{value}</span>
-    </span>
+    <li className={ok ? 'is-ok' : undefined}>
+      <Icon name={ok ? 'check' : 'cross'} />
+      <b>{title}</b>
+      <span>{children}</span>
+    </li>
   )
 }
 
-function OpenShiftCard({ data, shift, dispatch }: { data: ScheduleData; shift: Shift; dispatch: Dispatch }) {
+function OpenShift({ data, shift, dispatch }: { data: ScheduleData; shift: Shift; dispatch: Dispatch }) {
   const site = getSite(data, shift.siteId)
   const notice = shift.customerNotice
-  const [showOthers, setShowOthers] = useState(false)
-  const [showExcluded, setShowExcluded] = useState(false)
-  const [showMessage, setShowMessage] = useState(false)
+  const [panel, setPanel] = useState<Panel>(null)
   const [copied, setCopied] = useState<'idle' | 'ok' | 'fail'>('idle')
   const result = useMemo(() => rankSubstitutes(data, shift.id), [data, shift.id])
-  const noDirect = result.candidates.length === 0
-  const reschedule = useMemo(() => (noDirect ? findRescheduleOptions(data, shift.id) : []), [data, shift.id, noDirect])
-  const split = useMemo(() => (noDirect ? findSplitOption(data, shift.id) : null), [data, shift.id, noDirect])
   const [top, ...others] = result.candidates
+  const reschedule = useMemo(() => (top ? [] : findRescheduleOptions(data, shift.id)), [data, shift.id, top])
+  const split = useMemo(() => (top ? null : findSplitOption(data, shift.id)), [data, shift.id, top])
   const range = shiftRange(shift)
+  const toggle = (p: Panel) => setPanel((cur) => (cur === p ? null : p))
 
-  const assign = (option: { employeeId: string; warnings: Issue[]; start?: number }) =>
+  const assign = (option: Option) =>
     dispatch({
       type: 'assignSubstitute',
       shiftId: shift.id,
@@ -94,7 +77,7 @@ function OpenShiftCard({ data, shift, dispatch }: { data: ScheduleData; shift: S
 
   const notify = () => {
     dispatch({ type: 'markCustomerNotice', shiftId: shift.id, message: buildCustomerMessage(data, shift) })
-    setShowMessage(true)
+    setPanel('message')
   }
 
   const copy = async (text: string) => {
@@ -106,191 +89,162 @@ function OpenShiftCard({ data, shift, dispatch }: { data: ScheduleData; shift: S
     }
   }
 
+  const optionLabel = (o: Option) => (o.start === undefined ? o.employeeName : `${o.employeeName} klo ${formatRange(o.start, o.start + shift.durationMin)}`)
+  const pick: Option | undefined = top ?? reschedule[0]
+  const alternatives: Option[] = top ? others : reschedule.slice(1)
+  const splitAction = split && (
+    <button
+      type="button"
+      className={pick ? 'link' : 'btn btn-primary'}
+      onClick={() => dispatch({ type: 'splitShift', shiftId: shift.id, parts: split.parts, acceptWarnings: split.warnings.length > 0 })}
+    >
+      Jaa kahdelle
+    </button>
+  )
+  const notifyAction = (
+    <button type="button" className={pick || split ? 'link' : 'btn btn-primary'} onClick={notify}>
+      {pick || split ? 'Ilmoita asiakkaalle' : 'Merkitse asiakkaalle ilmoitettavaksi'}
+    </button>
+  )
+
   return (
-    <article className={`open-card${noDirect && !notice ? ' is-critical' : ''}${notice ? ' is-notified' : ''}`} aria-label={`Avoin vuoro: ${site.name} ${range}`}>
-      <header className="open-card-head">
-        <div>
-          <h3>{site.name}</h3>
-          <p className="small">
-            <strong>{range}</strong> · {site.address} · {requirementsText(site)}
-          </p>
-          <p className="small muted">
-            Ikkuna {formatRange(site.window.start, site.window.end)}: {site.window.label}
-            {shift.openReason && <> · Syy: {shift.openReason}</>}
-          </p>
-        </div>
-        <span className={`deadline${noDirect ? ' is-critical' : ''}`} title="Viimeisin aloitusaika, jotta asiakkaan aikaikkuna pitää">
-          aloitus viim. {formatTime(latestStart(data, shift))}
-        </span>
-      </header>
+    <article className={`q${notice ? ' is-notified' : ''}`} aria-label={`Avoin vuoro: ${site.name} ${range}`}>
+      <div className="when" title="Viimeisin aloitusaika, jotta asiakkaan aikaikkuna pitää">
+        <small>Aloita viim.</small>
+        <b className={!top && !notice ? 'red' : undefined}>{formatTime(latestStart(data, shift))}</b>
+      </div>
+      <div className="q-body">
+        <h2>{site.name}</h2>
+        <p className="meta">
+          {range} · {requirementsText(site)} · ikkuna {formatRange(site.window.start, site.window.end)}
+        </p>
 
-      {notice ? (
-        <div className="notice-box">
-          <p>
-            <span className="badge badge-notified">Asiakkaalle ilmoitettava</span> Viestipohja on valmis. Demossa viestiä ei
-            lähetetä mihinkään.
-          </p>
-          <button type="button" className="btn btn-small" onClick={() => setShowMessage((v) => !v)} aria-expanded={showMessage}>
-            {showMessage ? 'Piilota viesti' : 'Näytä viestipohja'}
-          </button>
-          {showMessage && (
-            <div className="message">
-              <label className="sr-only" htmlFor={`msg-${shift.id}`}>
-                Viestipohja asiakkaalle
-              </label>
-              <textarea id={`msg-${shift.id}`} readOnly rows={11} value={notice.message} />
-              <div className="row-actions">
-                <button type="button" className="btn btn-small" onClick={() => void copy(notice.message)}>
-                  Kopioi leikepöydälle
-                </button>
-                {copied === 'ok' && <span className="small text-ok">Kopioitu.</span>}
-                {copied === 'fail' && <span className="small text-warn">Kopiointi estetty – valitse teksti käsin.</span>}
-              </div>
-            </div>
-          )}
-          {top && (
-            <p className="small">
-              Tilanne muuttui: {top.employeeName} ehtisi nyt.{' '}
-              <button type="button" className="link" onClick={() => assign(top)}>
-                Anna vuoro hänelle
-              </button>
+        {notice ? (
+          <>
+            <p className="notified">
+              <b>Asiakkaalle ilmoitettava.</b> Viestipohja on valmis; demossa sitä ei lähetetä mihinkään.
             </p>
-          )}
-        </div>
-      ) : top ? (
-        <div className="suggestion">
-          <div className="suggestion-head">
-            <div>
-              <span className="eyebrow">Paras ehdotus</span>
-              <strong className="suggestion-name">{top.employeeName}</strong>
-            </div>
-            <Score value={top.score} />
-          </div>
-          <Reasons reasons={top.reasons} />
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => assign(top)}
-            aria-label={`Hyväksy ${top.employeeName} vuoroon ${site.name}`}
-          >
-            Hyväksy {firstName(top.employeeName)}
-            {top.warnings.length > 0 && ' (ylityö)'}
-          </button>
-          {others.length > 0 && (
-            <div className="others">
-              <button type="button" className="link" onClick={() => setShowOthers((v) => !v)} aria-expanded={showOthers}>
-                {showOthers ? 'Piilota muut' : `Muut sopivat (${others.length})`}
-              </button>
-              {showOthers && (
-                <ul className="other-list">
-                  {others.map((c) => (
-                    <li key={c.employeeId}>
-                      <div className="other-head">
-                        <strong>{c.employeeName}</strong>
-                        <Score value={c.score} />
-                        <button
-                          type="button"
-                          className="btn btn-small"
-                          onClick={() => assign(c)}
-                          aria-label={`Valitse ${c.employeeName} vuoroon ${site.name}`}
-                        >
-                          Valitse
-                        </button>
-                      </div>
-                      <Reasons reasons={c.reasons} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="fallbacks">
-          <p className="fallback-intro">
-            <strong>Kukaan ei sovi suoraan tähän aikaan.</strong> Vaihtoehdot:
-          </p>
-
-          <section className="fallback">
-            <h4>1. Siirrä myöhemmäksi asiakkaan ikkunan sisällä</h4>
-            {reschedule.length === 0 ? (
-              <p className="small muted">
-                Ei mahdollista – ikkuna päättyy {formatTime(site.window.end)}, eikä kukaan ehdi ennen sitä.
+            {top && (
+              <p className="notified">
+                Tilanne muuttui: {top.employeeName} ehtisi nyt.
               </p>
-            ) : (
-              <ul className="option-list">
-                {reschedule.map((o) => (
-                  <li key={o.employeeId}>
-                    <div className="other-head">
-                      <strong>
-                        {o.employeeName} klo {formatRange(o.start, o.start + shift.durationMin)}
-                      </strong>
-                      <Score value={o.score} />
-                      <button
-                        type="button"
-                        className="btn btn-small btn-primary"
-                        onClick={() => assign(o)}
-                        aria-label={`Siirrä klo ${formatTime(o.start)} ja anna ${o.employeeName}`}
-                      >
-                        Siirrä ja hyväksy
-                      </button>
-                    </div>
-                    <Reasons reasons={o.reasons.slice(0, 2)} />
-                  </li>
-                ))}
+            )}
+            <div className="acts">
+              {top && (
+                <button type="button" className="btn btn-primary" onClick={() => assign(top)}>
+                  Anna vuoro: {firstName(top.employeeName)}
+                </button>
+              )}
+              <button type="button" className="link" onClick={() => toggle('message')} aria-expanded={panel === 'message'}>
+                {panel === 'message' ? 'Piilota viesti' : 'Näytä viestipohja'}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            {pick && (
+              <>
+                <p className="pick">
+                  <b>{top ? pick.employeeName : `Siirrä ${formatTime(pick.start!)}: ${pick.employeeName}`}</b>
+                  <span className="score" title="Sopivuuspisteet 0–100">
+                    {pick.score} / 100
+                  </span>
+                  <span>{top ? 'paras ehdotus' : `klo ${formatTime(shift.start)} ei sovi kukaan`}</span>
+                </p>
+                <Reasons reasons={pick.reasons} />
+              </>
+            )}
+            {!top && (
+              <ul className="ways">
+                {!pick && (
+                  <Way ok={false} title="Siirrä myöhemmäksi">
+                    Ei onnistu: ikkuna päättyy {formatTime(site.window.end)}, eikä kukaan ehdi ennen sitä.
+                  </Way>
+                )}
+                <Way ok={split !== null} title="Jaa kahdelle">
+                  {split
+                    ? `${split.mode === 'rinnakkain' ? 'Rinnakkain' : 'Peräkkäin'}: ${split.parts.map((p) => `${p.employeeName} ${shiftRange(p)}`).join(' + ')}`
+                    : 'Ei onnistu: kahta vapaata, pätevää tekijää ei löydy ikkunan sisältä.'}
+                </Way>
+                <Way ok title="Ilmoita asiakkaalle">
+                  Viestipohja yhteyshenkilölle {site.contactName} luodaan valmiiksi.
+                </Way>
               </ul>
             )}
-          </section>
-
-          <section className="fallback">
-            <h4>2. Jaa kahdelle tekijälle</h4>
-            {split ? (
-              <div className="other-head">
-                <span>
-                  {split.mode === 'rinnakkain' ? 'Rinnakkain' : 'Peräkkäin'}:{' '}
-                  {split.parts.map((p) => `${p.employeeName} ${shiftRange(p)}`).join(' + ')}
-                </span>
+            <div className="acts">
+              {pick && (
                 <button
                   type="button"
-                  className="btn btn-small btn-primary"
-                  onClick={() =>
-                    dispatch({ type: 'splitShift', shiftId: shift.id, parts: split.parts, acceptWarnings: split.warnings.length > 0 })
+                  className="btn btn-primary"
+                  onClick={() => assign(pick)}
+                  aria-label={
+                    top
+                      ? `Hyväksy ${pick.employeeName} vuoroon ${site.name}`
+                      : `Siirrä klo ${formatTime(pick.start!)} ja anna ${pick.employeeName}`
                   }
                 >
-                  Jaa
+                  <Icon name="check" />
+                  {top ? `Hyväksy ${firstName(pick.employeeName)}` : 'Siirrä ja hyväksy'}
+                  {pick.warnings.length > 0 && ' (ylityö)'}
                 </button>
-              </div>
-            ) : (
-              <p className="small muted">Ei mahdollista – kahta vapaata, pätevää tekijää ei löydy ikkunan sisältä.</p>
-            )}
-          </section>
+              )}
+              {!top && splitAction}
+              {!top && notifyAction}
+              {alternatives.length > 0 && (
+                <button type="button" className="link" onClick={() => toggle('others')} aria-expanded={panel === 'others'}>
+                  Valitse toinen ({alternatives.length})
+                </button>
+              )}
+              {result.excluded.length > 0 && (
+                <button type="button" className="why" onClick={() => toggle('excluded')} aria-expanded={panel === 'excluded'}>
+                  Miksi muut eivät käy ({result.excluded.length})
+                </button>
+              )}
+            </div>
+          </>
+        )}
 
-          <section className="fallback">
-            <h4>3. Ilmoita asiakkaalle</h4>
-            <p className="small muted">Merkitsee vuoron asiakkaalle ilmoitettavaksi ja luo valmiin viestipohjan.</p>
-            <button type="button" className="btn btn-small" onClick={notify}>
-              Merkitse asiakkaalle ilmoitettavaksi
-            </button>
-          </section>
-        </div>
-      )}
-
-      {!notice && result.excluded.length > 0 && (
-        <div className="excluded">
-          <button type="button" className="link small" onClick={() => setShowExcluded((v) => !v)} aria-expanded={showExcluded}>
-            {showExcluded ? 'Piilota' : `Miksi muut eivät käy? (${result.excluded.length})`}
-          </button>
-          {showExcluded && (
-            <ul className="excluded-list small">
-              {result.excluded.map((x) => (
-                <li key={x.employeeId}>
-                  <strong>{x.employeeName}:</strong> {x.blockers.map((b) => b.message).join(' ')}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+        {panel === 'others' && !notice && (
+          <ul className="others">
+            {alternatives.map((o) => (
+              <li key={o.employeeId}>
+                <p className="pick">
+                  <b>{optionLabel(o)}</b>
+                  <span className="score">{o.score}</span>
+                  <button type="button" className="btn" onClick={() => assign(o)} aria-label={`Valitse ${optionLabel(o)} vuoroon ${site.name}`}>
+                    Valitse
+                  </button>
+                </p>
+                <Reasons reasons={o.reasons} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {panel === 'excluded' && !notice && (
+          <ul className="excluded">
+            {result.excluded.map((x) => (
+              <li key={x.employeeId}>
+                <b>{x.employeeName}:</b> {x.blockers.map((b) => b.message).join(' ')}
+              </li>
+            ))}
+          </ul>
+        )}
+        {panel === 'message' && notice && (
+          <div className="message">
+            <label className="sr-only" htmlFor={`msg-${shift.id}`}>
+              Viestipohja asiakkaalle
+            </label>
+            <textarea id={`msg-${shift.id}`} readOnly rows={11} value={notice.message} />
+            <div className="acts">
+              <button type="button" className="btn" onClick={() => void copy(notice.message)}>
+                Kopioi leikepöydälle
+              </button>
+              {copied === 'ok' && <span className="muted">Kopioitu.</span>}
+              {copied === 'fail' && <span className="amber">Kopiointi estetty, valitse teksti käsin.</span>}
+            </div>
+          </div>
+        )}
+      </div>
     </article>
   )
 }

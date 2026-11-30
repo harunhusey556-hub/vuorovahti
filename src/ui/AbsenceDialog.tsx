@@ -8,31 +8,32 @@ import { Modal } from './Modal'
 
 interface Props {
   data: ScheduleData
-  employeeId: string
+  employeeId: string | null
   date: string
   dispatch: Dispatch
   onClose: () => void
 }
 
-export function AbsenceDialog({ data, employeeId, date, dispatch, onClose }: Props) {
-  const employee = getEmployee(data, employeeId)
+export function AbsenceDialog({ data, employeeId: initialId, date, dispatch, onClose }: Props) {
+  const [employeeId, setEmployeeId] = useState(initialId ?? '')
+  const present = data.employees.filter((e) => !data.absences.some((a) => a.employeeId === e.id && a.date === date))
   const [reason, setReason] = useState<AbsenceReason>('sairas')
   const [wholeDay, setWholeDay] = useState(true)
   const [time, setTime] = useState('12:00')
   const fromMin = wholeDay ? 0 : parseTime(time)
-  const affected = fromMin === null ? [] : shiftsOpenedByAbsence(data, employeeId, date, fromMin)
+  const affected = fromMin === null || !employeeId ? [] : shiftsOpenedByAbsence(data, employeeId, date, fromMin)
 
   const save = () => {
-    if (fromMin === null) return
+    if (fromMin === null || !employeeId) return
     if (dispatch({ type: 'markAbsent', employeeId, date, fromMin, reason }).ok) onClose()
   }
 
   return (
     <Modal
-      title={`Merkitse poissa: ${employee.name}`}
+      title={employeeId ? `Merkitse poissa: ${getEmployee(data, employeeId).name}` : 'Merkitse poissa'}
       onClose={onClose}
       footer={
-        <button type="button" className="btn btn-primary" onClick={save} disabled={fromMin === null}>
+        <button type="button" className="btn btn-primary" onClick={save} disabled={fromMin === null || !employeeId}>
           Merkitse poissa ja avaa vuorot
         </button>
       }
@@ -41,6 +42,19 @@ export function AbsenceDialog({ data, employeeId, date, dispatch, onClose }: Pro
         {weekdayLong(date)} {formatDayMonth(date)}
       </p>
       <div className="form">
+        {initialId === null && (
+          <label>
+            Työntekijä
+            <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
+              <option value="">Valitse…</option>
+              {present.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <fieldset className="radio-group">
           <legend>Syy</legend>
           <label>

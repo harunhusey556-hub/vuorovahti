@@ -1,32 +1,53 @@
 import type { LogEntry } from '../domain/types'
+import { Icon } from './Icon'
 
-function formatStamp(iso: string): string {
+function stamp(iso: string): { time: string; day: string } {
   const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return `${d.getDate()}.${d.getMonth() + 1}. klo ${d.getHours()}.${String(d.getMinutes()).padStart(2, '0')}`
+  if (Number.isNaN(d.getTime())) return { time: '', day: iso }
+  return { time: `${d.getHours()}.${String(d.getMinutes()).padStart(2, '0')}`, day: `${d.getDate()}.${d.getMonth() + 1}.` }
 }
 
-export function EventLog({ log }: { log: LogEntry[] }) {
+interface Props {
+  log: LogEntry[]
+  undoLabel: string | undefined
+  onUndo: () => void
+}
+
+export function EventLog({ log, undoLabel, onUndo }: Props) {
   return (
-    <>
-      <div className="panel-head">
+    <section className="log" aria-labelledby="log-title">
+      <div className="side-head">
         <h2 id="log-title">Tapahtumaloki</h2>
-        <span className="muted">{log.length} merkintää</span>
+        {undoLabel && (
+          <div className="undo-bar">
+            <span>{undoLabel}</span>
+            <button type="button" className="link" onClick={onUndo} title={undoLabel}>
+              <Icon name="undo" />
+              Kumoa
+            </button>
+          </div>
+        )}
       </div>
       {log.length === 0 ? (
-        <p className="muted empty">Ei vielä muutoksia. Kaikki muutokset (kuka, mitä, milloin) kirjautuvat tähän.</p>
+        <p className="muted">Ei vielä muutoksia. Jokainen muutos kirjautuu tähän: kuka, mitä ja milloin.</p>
       ) : (
-        <ol className="log" aria-label="Tapahtumat uusin ensin">
-          {[...log].reverse().map((entry) => (
-            <li key={entry.id} className={entry.message.startsWith('Kumottu') ? 'log-undo' : undefined}>
-              <div className="log-meta">
-                <time dateTime={entry.at}>{formatStamp(entry.at)}</time> · {entry.actor}
-              </div>
-              <div className="log-msg">{entry.message}</div>
-            </li>
-          ))}
+        <ol aria-label="Tapahtumat uusin ensin">
+          {[...log].reverse().map((entry) => {
+            const { time, day } = stamp(entry.at)
+            return (
+              <li key={entry.id} className={entry.message.startsWith('Kumottu') ? 'is-undo' : undefined}>
+                <time dateTime={entry.at}>{time}</time>
+                <div>
+                  <p>{entry.message}</p>
+                  <p className="muted">
+                    {entry.actor} · {day}
+                  </p>
+                </div>
+              </li>
+            )
+          })}
         </ol>
       )}
-    </>
+    </section>
   )
 }

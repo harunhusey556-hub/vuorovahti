@@ -19,8 +19,8 @@ describe('poikkeustyönkulku (UI)', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    expect(screen.getByRole('heading', { name: /Päivän vuorot – keskiviikko 25\.11\./ })).toBeInTheDocument()
-    expect(screen.getByText(/Ei avoimia vuoroja/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Kaikki vuorot hoidossa' })).toBeInTheDocument()
+    expect(screen.getByText(/^Keskiviikko 25\.11\. \(tänään\)$/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Merkitse poissa: Mikko Moppinen' }))
     const dialog = screen.getByRole('dialog', { name: 'Merkitse poissa: Mikko Moppinen' })
@@ -28,14 +28,15 @@ describe('poikkeustyönkulku (UI)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Merkitse poissa ja avaa vuorot' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-    const exceptions = screen.getByRole('region', { name: /Avoimet vuorot – kiireellisin ensin/ })
+    expect(screen.getByRole('heading', { level: 1, name: '3 vuoroa odottaa päätöstäsi' })).toBeInTheDocument()
+    const exceptions = screen.getByRole('list', { name: 'Avoimet vuorot – kiireellisin ensin' })
     const cards = within(exceptions).getAllByRole('article')
     expect(cards.map((c) => c.getAttribute('aria-label'))).toEqual([
       'Avoin vuoro: Terveysasema Kuusikko 5.45–7.45',
       'Avoin vuoro: Mäntymäen koulu, liikuntasali 15.30–17.30',
       'Avoin vuoro: Hammasklinikka Hymyhuone 18.00–19.00',
     ])
-    expect(within(cards[0]!).getByText('Kukaan ei sovi suoraan tähän aikaan.')).toBeInTheDocument()
+    expect(within(cards[0]!).getByText(/Ei onnistu: ikkuna päättyy 8\.00/)).toBeInTheDocument()
 
     const school = cards[1]!
     expect(within(school).getByText('Aino Ämpärinen')).toBeInTheDocument()
@@ -50,7 +51,7 @@ describe('poikkeustyönkulku (UI)', () => {
     const entries = within(log).getAllByRole('listitem')
     expect(entries[0]).toHaveTextContent(/Sijainen: Aino Ämpärinen → Mäntymäen koulu/)
     expect(entries[0]).toHaveTextContent(/Eeva Esimerkki \(työnjohtaja\)/)
-    expect(entries[0]).toHaveTextContent(/25\.11\. klo 6\.40/)
+    expect(entries[0]).toHaveTextContent(/^6\.40.*25\.11\.$/)
     expect(entries[1]).toHaveTextContent(/Poissaolo: Mikko Moppinen sairas/)
 
     await user.click(within(cards[0]!).getByRole('button', { name: 'Merkitse asiakkaalle ilmoitettavaksi' }))
@@ -59,7 +60,7 @@ describe('poikkeustyönkulku (UI)', () => {
 
     expect(localStorage.getItem(STORAGE_KEY)).toContain('customerNotice')
 
-    const undo = screen.getByRole('button', { name: '↶ Kumoa' })
+    const undo = screen.getByRole('button', { name: 'Kumoa' })
     await user.click(undo)
     await user.click(undo)
     expect(within(exceptions).getAllByRole('article')).toHaveLength(3)
@@ -73,10 +74,10 @@ describe('poikkeustyönkulku (UI)', () => {
     await user.click(screen.getByRole('button', { name: 'Merkitse poissa: Jussi Harjanne' }))
     await user.click(screen.getByRole('button', { name: 'Merkitse poissa ja avaa vuorot' }))
 
-    const exceptions = screen.getByRole('region', { name: /Avoimet vuorot – kiireellisin ensin/ })
+    const exceptions = screen.getByRole('list', { name: 'Avoimet vuorot – kiireellisin ensin' })
     const stairs = within(exceptions).getByRole('article', { name: 'Avoin vuoro: As Oy Kuusenkerkkä 8.00–9.30' })
     expect(within(stairs).getByText(/Peräkkäin: Kaisa Kiiltola 10\.00–10\.45 \+ Pertti Pyyhkönen 10\.45–11\.30/)).toBeInTheDocument()
-    await user.click(within(stairs).getByRole('button', { name: 'Jaa' }))
+    await user.click(within(stairs).getByRole('button', { name: 'Jaa kahdelle' }))
 
     const kaisa = screen.getByRole('listitem', { name: 'Kaisa Kiiltola' })
     const pertti = screen.getByRole('listitem', { name: 'Pertti Pyyhkönen' })
@@ -85,8 +86,25 @@ describe('poikkeustyönkulku (UI)', () => {
     const log = screen.getByRole('list', { name: 'Tapahtumat uusin ensin' })
     expect(within(log).getAllByRole('listitem')[0]).toHaveTextContent(/Jaettu kahdelle: As Oy Kuusenkerkkä/)
 
-    await user.click(screen.getByRole('button', { name: '↶ Kumoa' }))
+    await user.click(screen.getByRole('button', { name: 'Kumoa' }))
     expect(within(kaisa).queryByRole('button', { name: /As Oy Kuusenkerkkä 10\.00/ })).not.toBeInTheDocument()
     expect(within(exceptions).getByRole('article', { name: 'Avoin vuoro: As Oy Kuusenkerkkä 8.00–9.30' })).toBeInTheDocument()
+  })
+
+  it('Merkitse poissa -painike: työntekijä valitaan dialogissa, poissaoleva ei ole valittavissa', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Merkitse poissa' }))
+    const dialog = screen.getByRole('dialog', { name: 'Merkitse poissa' })
+    const save = within(dialog).getByRole('button', { name: 'Merkitse poissa ja avaa vuorot' })
+    expect(save).toBeDisabled()
+    await user.selectOptions(within(dialog).getByLabelText('Työntekijä'), 'Mikko Moppinen')
+    expect(screen.getByRole('dialog', { name: 'Merkitse poissa: Mikko Moppinen' })).toBeInTheDocument()
+    await user.click(save)
+    expect(screen.getByRole('heading', { level: 1, name: '3 vuoroa odottaa päätöstäsi' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Merkitse poissa' }))
+    const options = within(screen.getByRole('dialog')).getAllByRole('option').map((o) => o.textContent)
+    expect(options).not.toContain('Mikko Moppinen')
   })
 })

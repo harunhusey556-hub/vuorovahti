@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useSchedule } from './app/useSchedule'
+import { getEmployee, openShiftsByUrgency, shiftsOn } from './domain/schedule'
 import { summarizeDay } from './domain/summary'
-import { toIsoDate, weekStartOf } from './domain/time'
+import { formatDayMonth, formatTime, toIsoDate, weekStartOf, weekdayLong } from './domain/time'
+import type { ScheduleData } from './domain/types'
 import { AbsenceDialog } from './ui/AbsenceDialog'
 import { DayTabs } from './ui/DayTabs'
 import { EventLog } from './ui/EventLog'
+import { Icon } from './ui/Icon'
 import { NewShiftDialog } from './ui/NewShiftDialog'
 import { OpenShiftsPanel } from './ui/OpenShiftsPanel'
 import { ScheduleBoard } from './ui/ScheduleBoard'
@@ -15,8 +18,17 @@ import { Toast } from './ui/Toast'
 type DialogState =
   | { kind: 'shift'; shiftId: string }
   | { kind: 'new' }
-  | { kind: 'absence'; employeeId: string }
+  | { kind: 'absence'; employeeId: string | null }
   | null
+
+function absenceText(data: ScheduleData, date: string): string[] {
+  return data.absences
+    .filter((a) => a.date === date)
+    .map((a) => {
+      const what = a.reason === 'sairas' ? 'sairaana' : 'poissa'
+      return `${getEmployee(data, a.employeeId).name} on ${what} ${a.fromMin > 0 ? `klo ${formatTime(a.fromMin)} alkaen` : 'koko päivän'}`
+    })
+}
 
 export default function App() {
   const today = useMemo(() => toIsoDate(new Date()), [])
@@ -28,6 +40,8 @@ export default function App() {
   const data = state.data
   const summary = useMemo(() => summarizeDay(data, selectedDate), [data, selectedDate])
   const isPast = selectedDate < today
+  const open = openShiftsByUrgency(data, selectedDate)
+  const pending = summary.openShiftIds.length
   const close = () => setDialog(null)
 
   const confirmReset = () => {
@@ -38,69 +52,89 @@ export default function App() {
     }
   }
 
+  const weekday = weekdayLong(selectedDate)
+  const subline = [
+    `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${formatDayMonth(selectedDate)}${selectedDate === today ? ' (tänään)' : ''}`,
+    ...absenceText(data, selectedDate),
+  ].join(' · ')
+
+  const board = (
+    <ScheduleBoard
+      data={data}
+      date={selectedDate}
+      isPast={isPast}
+      compact={open.length > 0}
+      highlight={focusFilter === 'risk' ? summary.atRiskShiftIds : focusFilter === 'open' ? summary.openShiftIds : []}
+      highlightEmployees={focusFilter === 'overtime' ? summary.overtime.map((o) => o.employeeId) : []}
+      onShiftClick={(shiftId) => setDialog({ kind: 'shift', shiftId })}
+      onMarkAbsent={(employeeId) => setDialog({ kind: 'absence', employeeId })}
+    />
+  )
+
   return (
     <div className="app">
-      <header className="topbar">
+      <aside className="rail">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">✓</span>
-          <div>
-            <h1>Vuorovahti</h1>
-            <p className="brand-sub">Siivouspalvelu Kuusilahti · työnjohdon päivänäkymä (kuvitteellinen data)</p>
-          </div>
+          <b>Vuorovahti</b>
+          <span>Siivouspalvelu Kuusilahti</span>
         </div>
-        <div className="topbar-actions">
+        <DayTabs today={today} selected={selectedDate} onSelect={setSelectedDate} data={data} />
+        <div className="rail-actions">
           <button
             type="button"
             className="btn"
-            onClick={() => dispatch({ type: 'undo' })}
-            disabled={state.undoStack.length === 0}
-            title={state.undoStack.at(-1)?.label ?? 'Ei kumottavaa'}
+            onClick={() => setDialog({ kind: 'new' })}
+            disabled={isPast}
+            title={isPast ? 'Mennyttä päivää ei voi suunnitella' : undefined}
           >
-            ↶ Kumoa
+            <Icon name="plus" />
+            Uusi vuoro
           </button>
-          <button type="button" className="btn btn-ghost" onClick={confirmReset}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setDialog({ kind: 'absence', employeeId: null })}
+            disabled={isPast}
+            title={isPast ? 'Mennyttä päivää ei voi muuttaa' : undefined}
+          >
+            Merkitse poissa
+          </button>
+        </div>
+        <div className="me">
+          <b>Eeva Esimerkki</b>
+          Työnjohtaja
+          <br />
+          Kuvitteellinen demodata, tila tallentuu vain tähän selaimeen.
+          <button type="button" className="link" onClick={confirmReset}>
             Palauta esimerkkidata
           </button>
         </div>
-      </header>
+      </aside>
 
-      <DayTabs today={today} selected={selectedDate} onSelect={setSelectedDate} data={data} />
-
-      <SummaryBar
-        data={data}
-        summary={summary}
-        active={focusFilter}
-        onToggle={(f) => setFocusFilter((cur) => (cur === f ? null : f))}
-        onNewShift={() => setDialog({ kind: 'new' })}
-        newShiftDisabled={isPast}
-        onOpenShift={(shiftId) => setDialog({ kind: 'shift', shiftId })}
-      />
-
-      <main className="layout">
-        <section className="panel panel-exceptions" aria-labelledby="exceptions-title">
-          <OpenShiftsPanel data={data} date={selectedDate} dispatch={dispatch} />
-        </section>
-
-        <section className="panel panel-board" aria-labelledby="board-title">
-          <ScheduleBoard
-            data={data}
-            date={selectedDate}
-            isPast={isPast}
-            highlight={focusFilter === 'risk' ? summary.atRiskShiftIds : focusFilter === 'open' ? summary.openShiftIds : []}
-            highlightEmployees={focusFilter === 'overtime' ? summary.overtime.map((o) => o.employeeId) : []}
-            onShiftClick={(shiftId) => setDialog({ kind: 'shift', shiftId })}
-            onMarkAbsent={(employeeId) => setDialog({ kind: 'absence', employeeId })}
-          />
-        </section>
-
-        <section className="panel panel-log" aria-labelledby="log-title">
-          <EventLog log={state.log} />
-        </section>
+      <main className="main">
+        <h1>
+          {pending > 0
+            ? `${pending} ${pending === 1 ? 'vuoro odottaa' : 'vuoroa odottaa'} päätöstäsi`
+            : open.length > 0
+              ? 'Avoimet vuorot odottavat asiakasta'
+              : 'Kaikki vuorot hoidossa'}
+        </h1>
+        <p className="sub">{subline}</p>
+        <SummaryBar
+          data={data}
+          summary={summary}
+          shiftCount={shiftsOn(data, selectedDate).length}
+          active={focusFilter}
+          onToggle={(f) => setFocusFilter((cur) => (cur === f ? null : f))}
+          onOpenShift={(shiftId) => setDialog({ kind: 'shift', shiftId })}
+        />
+        {open.length > 0 ? <OpenShiftsPanel data={data} date={selectedDate} dispatch={dispatch} /> : board}
       </main>
 
-      <footer className="app-footer">
-        Demo: kaikki nimet, kohteet ja osoitteet ovat keksittyjä. Tila tallentuu vain tämän selaimen localStorageen.
-      </footer>
+      <aside className="side">
+        {open.length > 0 && board}
+        <EventLog log={state.log} undoLabel={state.undoStack.at(-1)?.label} onUndo={() => dispatch({ type: 'undo' })} />
+      </aside>
 
       {dialog?.kind === 'shift' && data.shifts.some((s) => s.id === dialog.shiftId) && (
         <ShiftDialog data={data} shiftId={dialog.shiftId} dispatch={dispatch} onClose={close} />
@@ -110,7 +144,7 @@ export default function App() {
         <AbsenceDialog data={data} employeeId={dialog.employeeId} date={selectedDate} dispatch={dispatch} onClose={close} />
       )}
 
-      <Toast notice={notice} onUndo={state.undoStack.length > 0 ? () => dispatch({ type: 'undo' }) : undefined} onClose={clearNotice} />
+      <Toast notice={notice} onClose={clearNotice} />
     </div>
   )
 }
