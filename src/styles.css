@@ -44,7 +44,7 @@
   --block: #d3e6dc;
   --block-edge: #8db4a3;
   --block-ink: #123a2f;
-  --grid: #eef2f0;
+  --grid: #d9e0dc;
   color-scheme: light;
 }
 
@@ -654,10 +654,8 @@ h1 {
   position: relative;
   align-self: stretch;
   min-height: 40px;
-  border-left: 1px solid var(--line2);
-  background:
-    repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), var(--line2) calc(25% - 1px) 25%),
-    repeating-linear-gradient(90deg, transparent 0 calc(6.25% - 1px), var(--grid) calc(6.25% - 1px) 6.25%);
+  border-left: 1px solid var(--grid);
+  background: repeating-linear-gradient(90deg, transparent 0 calc(6.25% - 1px), var(--grid) calc(6.25% - 1px) 6.25%);
 }
 
 .blk {
@@ -665,14 +663,15 @@ h1 {
   top: 50%;
   height: 24px;
   margin-left: 1px;
-  padding: 0 4px;
+  padding: 0 2px;
   overflow: hidden;
   transform: translateY(-50%);
   border: 1px solid var(--block-edge);
   border-radius: 4px;
   background: var(--block);
   color: var(--block-ink);
-  font-size: 11px;
+  letter-spacing: -0.02em;
+  font-size: 10.5px;
   font-weight: 600;
   line-height: 22px;
   white-space: nowrap;
@@ -724,6 +723,7 @@ h1 {
   color: var(--muted);
   font-size: 11px;
   font-weight: 500;
+  container-type: inline-size;
 }
 
 .axis span {
@@ -736,8 +736,10 @@ h1 {
   transform: none;
 }
 
-.axis span:last-child {
-  transform: translateX(-100%);
+@container (max-width: 300px) {
+  .axis span:nth-child(even) {
+    visibility: hidden;
+  }
 }
 
 .key {
@@ -789,19 +791,19 @@ h1 {
 }
 
 .is-compact .row {
-  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-columns: 88px minmax(0, 1fr);
   min-height: 42px;
 }
 
 .is-compact .axis {
-  margin-left: 112px;
+  margin-left: 88px;
 }
 
 .is-compact .blk {
   height: 21px;
-  padding: 0 2px;
+  padding: 0 1px;
   letter-spacing: -0.02em;
-  font-size: 10.5px;
+  font-size: 10px;
   line-height: 19px;
 }
 
@@ -1224,12 +1226,29 @@ h1 {
     margin-left: 0;
   }
 
-  .row {
-    grid-template-columns: 104px minmax(0, 1fr);
+  .row,
+  .is-compact .row {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .axis {
-    margin-left: 104px;
+  .who {
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    padding: 6px 0 2px;
+  }
+
+  .absent-btn {
+    margin: 0 0 0 auto;
+  }
+
+  .track {
+    min-height: 32px;
+  }
+
+  .axis,
+  .is-compact .axis {
+    margin-left: 0;
   }
 
   .undo-bar {

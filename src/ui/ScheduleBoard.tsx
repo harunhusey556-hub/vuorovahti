@@ -8,7 +8,7 @@ import { firstName, shortSiteName } from './format'
 const DAY_START = 5 * 60
 const DAY_END = 21 * 60
 const SPAN = DAY_END - DAY_START
-const TICKS = [5, 9, 13, 17, 21]
+const HOURS = Array.from({ length: SPAN / 60 }, (_, i) => DAY_START / 60 + i)
 
 interface Props {
   data: ScheduleData
@@ -35,7 +35,7 @@ export function ScheduleBoard({ data, date, isPast, compact, highlight, highligh
         <span className="muted">{dayShifts.length} vuoroa</span>
       </div>
       <div className="axis" aria-hidden="true">
-        {TICKS.map((h) => (
+        {HOURS.map((h) => (
           <span key={h} style={{ left: pct(h * 60 - DAY_START) }}>
             {h}
           </span>
