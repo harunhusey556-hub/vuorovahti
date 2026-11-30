@@ -33,7 +33,7 @@ export function ScheduleBoard({ data, date, isPast, compact, highlight, highligh
     <section className={`board${compact ? ' is-compact' : ''}`} aria-labelledby="board-title">
       <div className="side-head">
         <h2 id="board-title">{compact ? 'Päivä taustalla' : 'Päivän vuorot'}</h2>
-        <span className="muted">{dayShifts.length} vuoroa</span>
+        <span className="muted small">{dayShifts.length} vuoroa</span>
       </div>
       <div className="axis" aria-hidden="true">
         {HOURS.map((h) => (

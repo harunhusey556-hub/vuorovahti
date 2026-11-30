@@ -29,7 +29,7 @@ export function EventLog({ log, undoLabel, onUndo }: Props) {
         )}
       </div>
       {log.length === 0 ? (
-        <p className="muted">Ei vielä muutoksia. Jokainen muutos kirjautuu tähän: kuka, mitä ja milloin.</p>
+        <p className="muted small">Ei vielä muutoksia. Jokainen muutos kirjautuu tähän: kuka, mitä ja milloin.</p>
       ) : (
         <ol aria-label="Tapahtumat uusin ensin">
           {[...log].reverse().map((entry) => {

@@ -54,7 +54,7 @@ export function DraftCheck({ issues, validTime }: { issues: Issue[]; validTime: 
   return (
     <div className="preview" aria-live="polite">
       <h3 className="section-title">Tarkistus</h3>
-      {validTime ? <IssueList issues={issues} emptyText="Ei ristiriitoja." /> : <p className="text-warn">Anna kellonaika muodossa hh:mm.</p>}
+      {validTime ? <IssueList issues={issues} emptyText="Ei ristiriitoja." /> : <p className="amber">Anna kellonaika muodossa hh:mm.</p>}
     </div>
   )
 }

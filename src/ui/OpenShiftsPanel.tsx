@@ -196,7 +196,7 @@ function OpenShift({ data, shift, dispatch }: { data: ScheduleData; shift: Shift
                 </button>
               )}
               {result.excluded.length > 0 && (
-                <button type="button" className="why" onClick={() => toggle('excluded')} aria-expanded={panel === 'excluded'}>
+                <button type="button" className="link why" onClick={() => toggle('excluded')} aria-expanded={panel === 'excluded'}>
                   Miksi muut eivät käy ({result.excluded.length})
                 </button>
               )}
