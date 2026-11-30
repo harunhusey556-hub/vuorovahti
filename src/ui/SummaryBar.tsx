@@ -1,6 +1,6 @@
 import { getShift, getSite } from '../domain/schedule'
 import type { DaySummary } from '../domain/summary'
-import { formatHours, formatTime } from '../domain/time'
+import { formatHours, formatTime, plural } from '../domain/time'
 import type { ScheduleData } from '../domain/types'
 import { firstName } from './format'
 
@@ -23,17 +23,17 @@ export function SummaryBar({ data, summary, shiftCount, active, onToggle, onOpen
       key: 'open',
       value: open,
       tone: '',
-      label: 'Avointa vuoroa',
+      label: open === 1 ? 'Avoin vuoro' : 'Avointa vuoroa',
       detail:
         summary.notifiedShiftIds.length > 0
-          ? `+ ${summary.notifiedShiftIds.length} asiakkaalle ilmoitettavaa`
+          ? `+ ${plural(summary.notifiedShiftIds.length, 'asiakkaalle ilmoitettava', 'asiakkaalle ilmoitettavaa')}`
           : `${shiftCount} vuorosta tänä päivänä`,
     },
     {
       key: 'risk',
       value: risk,
       tone: risk > 0 ? 'red' : '',
-      label: 'Ikkunaa riskissä',
+      label: risk === 1 ? 'Ikkuna riskissä' : 'Ikkunaa riskissä',
       detail: risk > 0 ? 'myöhässä, ristiriita tai ei ratkaisua' : 'aikaikkunat kunnossa',
     },
     {

@@ -214,6 +214,7 @@ describe('reunatapaukset', () => {
     const moved = mustRun(state, move)
     expect(getShift(moved.data, school.id).date).toBe('2026-11-28')
     expect(moved.log.at(-1)?.message).toMatch(/ti 24\.11\. → la 28\.11\./)
+    expect(moved.undoStack.at(-1)?.date).toBe(TUESDAY)
     const onTuesday = (command: Command) => applyCommand(state, command, { ...CTX, today: TUESDAY })
     expect(onTuesday({ ...move, date: MONDAY })).toMatchObject({ ok: false, message: 'Vuoroa ei voi siirtää menneelle päivälle.' })
     const done = shiftAt(state.data, MONDAY, 's4', 'e1')

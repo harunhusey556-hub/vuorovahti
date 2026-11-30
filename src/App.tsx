@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSchedule } from './app/useSchedule'
 import { absenceLabel, getEmployee, openShiftsByUrgency, shiftsOn } from './domain/schedule'
 import { summarizeDay } from './domain/summary'
-import { formatDayMonth, toIsoDate, weekStartOf, weekdayLong } from './domain/time'
+import { formatDayMonth, plural, toIsoDate, weekStartOf, weekdayLong } from './domain/time'
 import { AbsenceDialog } from './ui/AbsenceDialog'
 import { DayTabs } from './ui/DayTabs'
 import { EmployeeSheet } from './ui/EmployeeSheet'
@@ -33,8 +33,6 @@ function useMinuteClock() {
   }, [])
   return now
 }
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 export default function App() {
   const today = useMemo(() => toIsoDate(new Date()), [])
@@ -159,7 +157,10 @@ export default function App() {
             summary={summary}
             shiftCount={shiftsOn(data, selectedDate).length}
             active={focusFilter}
-            onToggle={(f) => (f === 'open' && open[0] ? showShift(open[0].id) : setFocusFilter((cur) => (cur === f ? null : f)))}
+            onToggle={(f) => {
+              setFocusFilter((cur) => (cur === f || (f === 'open' && open[0]) ? null : f))
+              if (f === 'open' && open[0]) showShift(open[0].id)
+            }}
             onOpenShift={showShift}
           />
           {open.length > 0 ? <OpenShiftsPanel data={data} date={selectedDate} nowMin={nowMin} dispatch={dispatch} /> : board}

@@ -1,5 +1,5 @@
 import { isOpen } from '../domain/schedule'
-import { formatDayMonth, isoWeek, weekDates, weekdayShort } from '../domain/time'
+import { formatDayMonth, isoWeek, plural, weekDates, weekdayShort } from '../domain/time'
 import type { ScheduleData } from '../domain/types'
 
 interface Props {
@@ -28,17 +28,17 @@ export function DayTabs({ today, selected, onSelect, data }: Props) {
             <b>{weekdayShort(date)}</b>
             <span>{formatDayMonth(date)}</span>
             {open > 0 ? (
-              <small className="day-open" aria-label={`${open} avointa vuoroa`}>
+              <small className="day-open" aria-label={plural(open, 'avoin vuoro', 'avointa vuoroa')}>
                 {open}
-                <span> avointa</span>
+                <span> {open === 1 ? 'avoin' : 'avointa'}</span>
               </small>
             ) : notified > 0 ? (
-              <small className="amber" aria-label={`${notified} asiakkaalle ilmoitettavaa`}>
+              <small className="amber" aria-label={plural(notified, 'asiakkaalle ilmoitettava', 'asiakkaalle ilmoitettavaa')}>
                 {notified}
-                <span> ilmoitettava</span>
+                <span> {notified === 1 ? 'ilmoitettava' : 'ilmoitettavaa'}</span>
               </small>
             ) : (
-              <small aria-label={`${shifts.length} vuoroa`}>{shifts.length}</small>
+              <small aria-label={plural(shifts.length, 'vuoro', 'vuoroa')}>{shifts.length}</small>
             )}
           </button>
         )

@@ -75,6 +75,8 @@ export function toInputTime(min: number): string {
   return `${pad(Math.floor(min / 60))}:${pad(min % 60)}`
 }
 
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
 export function formatHours(hours: number): string {
   return `${String(Math.round(hours * 10) / 10).replace('.', ',')} h`
 }

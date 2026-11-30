@@ -194,7 +194,7 @@ button {
 
 .app {
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr) minmax(360px, 460px);
+  grid-template-columns: 224px minmax(0, 1fr) 360px;
   align-items: start;
   min-height: 100vh;
 }
@@ -632,8 +632,8 @@ h1 {
 
 .now {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: 15px;
+  bottom: 15px;
   width: 2px;
   margin-left: -1px;
   background: var(--accent);
@@ -1329,6 +1329,10 @@ h1 {
   .modal-close {
     width: 40px;
     height: 40px;
+  }
+
+  .form .radio-group label {
+    min-height: 32px;
   }
 
   .toast-close {

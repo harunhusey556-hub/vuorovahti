@@ -1,6 +1,6 @@
 import { absenceLabel, getEmployee, getShift, getSite, shiftEnd, shiftRange } from './schedule'
 import type { SplitPart } from './substitutes'
-import { formatDayMonth, formatTime, weekdayShort } from './time'
+import { formatDayMonth, formatTime, plural, weekdayShort } from './time'
 import type { AbsenceReason, AppState, Issue, ScheduleData, Shift } from './types'
 import { hasErrors, validateShift, type ShiftDraft } from './validation'
 
@@ -153,7 +153,7 @@ export function applyCommand(state: AppState, command: Command, ctx: CommandCont
       if (shift.date !== command.date) changes.push(`${dayLabel(shift.date)} → ${dayLabel(command.date)}`)
       if (shift.start !== command.start) changes.push(`klo ${formatTime(shift.start)} → ${formatTime(command.start)}`)
       if (changes.length === 0) return reject(state, 'Ei muutoksia.')
-      return commit(state, replaceShift(data, updated), `Siirto: ${shiftLabel(data, shift)}: ${changes.join(', ')}`, ctx, command.date)
+      return commit(state, replaceShift(data, updated), `Siirto: ${shiftLabel(data, shift)}: ${changes.join(', ')}`, ctx, shift.date)
     }
 
     case 'markDone': {
@@ -191,7 +191,7 @@ export function applyCommand(state: AppState, command: Command, ctx: CommandCont
               ]
       }
       const absences = [...base.absences, { id: newId(state, 'ab'), employeeId, date, fromMin, reason }]
-      const summary = opened.length === 0 ? 'ei avautuvia vuoroja' : `${opened.length} vuoroa avautui`
+      const summary = opened.length === 0 ? 'ei avautuvia vuoroja' : `${plural(opened.length, 'vuoro', 'vuoroa')} avautui`
       return commit(
         state,
         { ...base, absences, shifts },
@@ -208,7 +208,7 @@ export function applyCommand(state: AppState, command: Command, ctx: CommandCont
         return reject(state, 'Poissaoloa ei ole merkitty.')
       }
       const { data: next, restored } = withoutAbsence(data, employeeId, date)
-      const summary = restored === 0 ? 'ei palautettavia vuoroja' : `${restored} vuoroa palautettiin`
+      const summary = restored === 0 ? 'ei palautettavia vuoroja' : `${plural(restored, 'vuoro', 'vuoroa')} palautettiin`
       return commit(state, next, `Poissaolo peruttu: ${nameOf(data, employeeId)} ${dayLabel(date)} – ${summary}`, ctx, date)
     }
 

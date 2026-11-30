@@ -21,7 +21,7 @@ export function EventLog({ log, undoLabel, onUndo }: Props) {
         {undoLabel && (
           <div className="undo-bar">
             <span>{undoLabel}</span>
-            <button type="button" className="link" onClick={onUndo} title={undoLabel}>
+            <button type="button" className="link" onClick={onUndo}>
               <Icon name="undo" />
               Kumoa
             </button>
