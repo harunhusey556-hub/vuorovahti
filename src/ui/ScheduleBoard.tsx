@@ -36,7 +36,7 @@ export function ScheduleBoard({ data, date, isPast, compact, highlight, highligh
       </div>
       <div className="rows" role="list" aria-label="Vuorot työntekijöittäin">
         {open.length > 0 && (
-          <div className="row row-open" role="listitem" aria-label="Avoimet vuorot">
+          <div className="row" role="listitem" aria-label="Avoimet vuorot">
             <div className="who">
               Avoimet
               <small>{open.length} ilman tekijää</small>

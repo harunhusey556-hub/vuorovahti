@@ -113,7 +113,7 @@ function OpenShift({ data, shift, dispatch }: { data: ScheduleData; shift: Shift
         <small>Aloita viim.</small>
         <b className={!top && !notice ? 'red' : undefined}>{formatTime(latestStart(data, shift))}</b>
       </div>
-      <div className="q-body">
+      <div>
         <h2>{site.name}</h2>
         <p className="meta">
           {range} · {requirementsText(site)} · ikkuna {formatRange(site.window.start, site.window.end)}

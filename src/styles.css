@@ -657,7 +657,7 @@ h1 {
   font-weight: 500;
   line-height: 22px;
   white-space: nowrap;
-  text-overflow: ellipsis;
+  text-overflow: clip;
   text-align: left;
 }
 
@@ -775,7 +775,8 @@ h1 {
 
 .is-compact .blk {
   height: 17px;
-  padding: 0 2px;
+  padding: 0 1px;
+  letter-spacing: -0.02em;
   font-size: 10px;
   line-height: 17px;
 }
@@ -1048,6 +1049,10 @@ h1 {
     grid-template-columns: 200px minmax(0, 1fr);
   }
 
+  .rail {
+    grid-row: span 2;
+  }
+
   .main {
     min-height: 0;
     border-right: 0;
@@ -1130,12 +1135,12 @@ h1 {
 
   .side {
     order: 2;
-    padding: 20px 16px 72px;
+    padding: 20px 16px 24px;
   }
 
   .me {
     order: 3;
-    padding: 0 16px 24px;
+    padding: 0 16px 80px;
   }
 
   .stat-tiles {

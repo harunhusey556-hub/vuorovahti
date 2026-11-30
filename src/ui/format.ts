@@ -12,9 +12,8 @@ export function firstName(name: string): string {
 }
 
 export function shortSiteName(name: string): string {
-  const [first = name, second] = name.split(/[ ,]+/)
-  if (first.length <= 3 && second) return `${first} ${second}`
-  return first.length > 5 ? `${first.slice(0, 4)}.` : first
+  const word = name.split(/[ ,]+/).find((w) => w.length > 3) ?? name
+  return word.length > 5 ? `${word.slice(0, 4)}.` : word
 }
 
 export function isoWeek(date: string): number {
