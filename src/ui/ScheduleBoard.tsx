@@ -10,7 +10,6 @@ interface Props {
   date: string
   nowMin: number | undefined
   canEdit: boolean
-  compact: boolean
   highlight: string[]
   highlightEmployees: string[]
   onShiftClick: (shiftId: string) => void
@@ -19,8 +18,17 @@ interface Props {
   onClearAbsence: (employeeId: string) => void
 }
 
-// Arvio lohkoon mahtuvasta tekstistä: Inter 11 px lihavoituna vie noin 6 px merkiltä.
-const fits = (text: string, px: number) => text.length * 6 + 5 <= px
+// Arvio lohkoon mahtuvasta tekstistä: Inter 12 px lihavoituna vie noin 6,6 px merkiltä.
+const fits = (text: string, px: number) => text.length * 6.6 + 6 <= px
+
+function twoLines(text: string, px: number): [string, string] | null {
+  const words = text.split(' ')
+  for (let i = 1; i < words.length; i++) {
+    const lines: [string, string] = [words.slice(0, i).join(' '), words.slice(i).join(' ')]
+    if (lines.every((line) => fits(line, px))) return lines
+  }
+  return null
+}
 
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null)
@@ -33,7 +41,7 @@ function useWidth() {
   return [ref, width] as const
 }
 
-export function ScheduleBoard({ data, date, nowMin, canEdit, compact, highlight, highlightEmployees, onShiftClick, ...actions }: Props) {
+export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highlightEmployees, onShiftClick, ...actions }: Props) {
   const [axisRef, trackWidth] = useWidth()
   // Asiakkaiden aikaikkunat rajaavat vuorot, joten akseli kattaa kaikki vuorot.
   const dayStart = Math.floor(Math.min(...data.sites.map((s) => s.window.start)) / 60) * 60
@@ -69,12 +77,12 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, compact, highlight,
 
   return (
     <section
-      className={`board${compact ? ' is-compact' : ''}`}
+      className="board"
       aria-labelledby="board-title"
       style={{ '--hour': `${(60 / span) * 100}%` } as CSSProperties}
     >
       <div className="side-head">
-        <h2 id="board-title">{compact ? 'Päivä taustalla' : 'Päivän vuorot'}</h2>
+        <h2 id="board-title">Päivän vuorot</h2>
         <span className="muted small">{dayShifts.length} vuoroa</span>
       </div>
       <div className="axis" aria-hidden="true" ref={axisRef}>
@@ -98,7 +106,7 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, compact, highlight,
           </div>
         )}
         {data.employees.map((e) => (
-          <EmployeeRow key={e.id} data={data} employee={e} date={date} canEdit={canEdit} compact={compact} highlighted={highlightEmployees.includes(e.id)} {...actions}>
+          <EmployeeRow key={e.id} data={data} employee={e} date={date} canEdit={canEdit} highlighted={highlightEmployees.includes(e.id)} {...actions}>
             {nowLine}
             {dayShifts.filter((s) => rowOf(s) === e.id).map(block)}
           </EmployeeRow>
@@ -120,12 +128,11 @@ interface RowProps extends Pick<Props, 'onEmployeeClick' | 'onMarkAbsent' | 'onC
   employee: Employee
   date: string
   canEdit: boolean
-  compact: boolean
   highlighted: boolean
   children: ReactNode
 }
 
-function EmployeeRow({ data, employee, date, canEdit, compact, highlighted, onEmployeeClick, onMarkAbsent, onClearAbsence, children }: RowProps) {
+function EmployeeRow({ data, employee, date, canEdit, highlighted, onEmployeeClick, onMarkAbsent, onClearAbsence, children }: RowProps) {
   const hours = weeklyHours(data, employee.id)
   const over = exceedsContract(hours, employee)
   const absence = data.absences.find((a) => a.employeeId === employee.id && a.date === date)
@@ -143,7 +150,7 @@ function EmployeeRow({ data, employee, date, canEdit, compact, highlighted, onEm
             {formatHours(hours)} / {formatHours(employee.contractHoursWeek)}
           </small>
         )}
-        {canEdit && (absence || !compact) && (
+        {canEdit && (
           <button
             type="button"
             className="link row-action"
@@ -186,17 +193,28 @@ function ShiftBlock({ data, shift, left, width, right, times, px, highlighted, o
     warn && 'varoitus',
   ].filter(Boolean)
   const label = [`${site.name} ${range}`, ...state].join(', ')
+  const lines = fits(site.name, px) ? null : twoLines(site.name, px)
   return (
     <>
       <button
         type="button"
-        className={`blk blk-${kind}${error ? ' has-error' : ''}${warn ? ' has-warning' : ''}${highlighted ? ' is-highlighted' : ''}${shift.customerNotice ? ' is-notified' : ''}`}
+        className={`blk blk-${kind}${error ? ' has-error' : ''}${warn ? ' has-warning' : ''}${highlighted ? ' is-highlighted' : ''}${shift.customerNotice ? ' is-notified' : ''}${lines ? ' is-tall' : ''}`}
         style={{ left, width }}
         onClick={() => onClick(shift.id)}
         title={label}
         aria-label={label}
       >
-        {fits(site.name, px) ? site.name : site.shortName}
+        {lines ? (
+          <>
+            {lines[0]}
+            <br />
+            {lines[1]}
+          </>
+        ) : fits(site.name, px) ? (
+          site.name
+        ) : (
+          site.shortName
+        )}
       </button>
       {times[0] && (
         <span className="blk-time" style={{ left }} aria-hidden="true">

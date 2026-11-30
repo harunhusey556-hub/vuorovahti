@@ -25,6 +25,17 @@ type DialogState =
 
 const DEMO_EMPLOYEE = 'e1'
 
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const list = window.matchMedia(query)
+    const update = () => setMatches(list.matches)
+    list.addEventListener('change', update)
+    return () => list.removeEventListener('change', update)
+  }, [query])
+  return matches
+}
+
 function useMinuteClock() {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
@@ -42,6 +53,7 @@ export default function App() {
   const [dialog, setDialog] = useState<DialogState>(null)
   const [focusFilter, setFocusFilter] = useState<Filter | null>(null)
   const clock = useMinuteClock()
+  const wide = useMediaQuery('(min-width: 1181px)')
   const data = state.data
   const nowMin = selectedDate === today ? clock.getHours() * 60 + clock.getMinutes() : undefined
   const summary = useMemo(() => summarizeDay(data, selectedDate, nowMin), [data, selectedDate, nowMin])
@@ -84,7 +96,6 @@ export default function App() {
       date={selectedDate}
       nowMin={nowMin}
       canEdit={!isPast}
-      compact={open.length > 0}
       highlight={focusFilter === 'risk' ? summary.atRiskShiftIds : focusFilter === 'open' ? summary.openShiftIds : []}
       highlightEmployees={focusFilter === 'overtime' ? summary.overtime.map((o) => o.employeeId) : []}
       onShiftClick={showShift}
@@ -93,6 +104,8 @@ export default function App() {
       onClearAbsence={(employeeId) => dispatch({ type: 'clearAbsence', employeeId, date: selectedDate })}
     />
   )
+  const queue = open.length > 0 && <OpenShiftsPanel data={data} date={selectedDate} nowMin={nowMin} dispatch={dispatch} />
+  const log = <EventLog log={state.log} undoLabel={undoLabel} onUndo={undo} />
 
   return (
     <>
@@ -163,13 +176,23 @@ export default function App() {
             }}
             onOpenShift={showShift}
           />
-          {open.length > 0 ? <OpenShiftsPanel data={data} date={selectedDate} nowMin={nowMin} dispatch={dispatch} /> : board}
+          {/* Leveällä näytöllä aikataulu saa koko leveyden ja päätökset tulevat sen alle, kapealla päätökset ensin. */}
+          {wide ? (
+            <>
+              {board}
+              <div className="work">
+                {queue}
+                {log}
+              </div>
+            </>
+          ) : (
+            <>
+              {queue}
+              {board}
+              {log}
+            </>
+          )}
         </main>
-
-        <aside className="side" aria-label="Aikataulu ja tapahtumaloki">
-          {open.length > 0 && board}
-          <EventLog log={state.log} undoLabel={undoLabel} onUndo={undo} />
-        </aside>
       </div>
 
       {dialog?.kind === 'shift' && data.shifts.some((s) => s.id === dialog.shiftId) && (
