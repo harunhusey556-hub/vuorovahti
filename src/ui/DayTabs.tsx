@@ -1,3 +1,4 @@
+import { isOpen } from '../domain/schedule'
 import { formatDayMonth, isoWeek, weekDates, weekdayShort } from '../domain/time'
 import type { ScheduleData } from '../domain/types'
 
@@ -14,7 +15,8 @@ export function DayTabs({ today, selected, onSelect, data }: Props) {
       <p className="days-week">Viikko {isoWeek(data.weekStart)}</p>
       {weekDates(data.weekStart).map((date) => {
         const shifts = data.shifts.filter((s) => s.date === date)
-        const open = shifts.filter((s) => s.employeeId === null && !s.customerNotice).length
+        const open = shifts.filter((s) => isOpen(s) && !s.customerNotice).length
+        const notified = shifts.filter((s) => isOpen(s) && s.customerNotice).length
         return (
           <button
             key={date}
@@ -29,6 +31,11 @@ export function DayTabs({ today, selected, onSelect, data }: Props) {
               <small className="day-open" aria-label={`${open} avointa vuoroa`}>
                 {open}
                 <span> avointa</span>
+              </small>
+            ) : notified > 0 ? (
+              <small className="amber" aria-label={`${notified} asiakkaalle ilmoitettavaa`}>
+                {notified}
+                <span> ilmoitettava</span>
               </small>
             ) : (
               <small aria-label={`${shifts.length} vuoroa`}>{shifts.length}</small>

@@ -32,7 +32,7 @@
   --side: #f1f4f2;
   --ink: #17201d;
   --muted: #58645f;
-  --faint: #86918c;
+  --faint: #636e69;
   --line: #e3e8e5;
   --line2: #ced6d2;
   --accent: #1d5c4a;
@@ -106,6 +106,22 @@ button {
 
 .icon {
   flex: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .flash {
+    animation: flash 1.6s;
+  }
+}
+
+@keyframes flash {
+  from {
+    background: var(--amber-soft);
+  }
 }
 
 .muted {
@@ -251,12 +267,18 @@ button {
   font-weight: 600;
 }
 
+.day small.amber {
+  color: var(--amber);
+  font-weight: 600;
+}
+
 .day:hover {
   background: var(--soft);
 }
 
-.day.is-past {
-  opacity: 0.6;
+.day.is-past,
+.day.is-past b {
+  color: var(--faint);
 }
 
 .day.is-selected {
@@ -310,6 +332,12 @@ h1 {
 .sub {
   margin-top: 3px;
   color: var(--muted);
+}
+
+.hint {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
 }
 
 .side {
@@ -412,6 +440,11 @@ h1 {
   font-size: 11.5px;
 }
 
+.when .late {
+  color: var(--red);
+  font-weight: 600;
+}
+
 .when b {
   font-size: 20px;
   font-weight: 600;
@@ -424,9 +457,14 @@ h1 {
   letter-spacing: -0.008em;
 }
 
-.meta {
+.meta,
+.day-of {
   color: var(--muted);
   font-size: 12.5px;
+}
+
+.day-of {
+  margin-top: 3px;
 }
 
 .q.is-notified .when b,
@@ -589,7 +627,19 @@ h1 {
 /* Aikataulu */
 
 .rows {
+  position: relative;
   border-top: 1px solid var(--line);
+}
+
+.now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--who) + (100% - var(--who)) * var(--at));
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  pointer-events: none;
 }
 
 .row {
@@ -621,7 +671,22 @@ h1 {
   font-weight: 600;
 }
 
-.absent-btn {
+.who-name {
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who-name:hover {
+  text-decoration: underline;
+}
+
+.row-action {
   margin-top: 2px;
   font-size: 12px;
 }
@@ -649,11 +714,12 @@ h1 {
 
 .track {
   position: relative;
+  z-index: 1;
   align-self: stretch;
   min-height: 62px;
   container-type: inline-size;
   border-left: 1px solid var(--grid);
-  background: repeating-linear-gradient(90deg, transparent 0 calc(6.25% - 1px), var(--grid) calc(6.25% - 1px) 6.25%);
+  background: repeating-linear-gradient(90deg, transparent 0 calc(var(--hour) - 1px), var(--grid) calc(var(--hour) - 1px) var(--hour));
 }
 
 .blk {
@@ -673,7 +739,6 @@ h1 {
   font-weight: 600;
   line-height: 24px;
   white-space: nowrap;
-  text-overflow: clip;
   text-align: left;
 }
 
@@ -705,6 +770,7 @@ h1 {
 }
 
 .blk:hover {
+  z-index: 1;
   outline: 1px solid var(--accent);
 }
 
@@ -806,7 +872,7 @@ h1 {
 }
 
 .is-compact {
-  --who: 96px;
+  --who: 124px;
 }
 
 .is-compact .row {
@@ -822,8 +888,9 @@ h1 {
 
 .undo-bar {
   display: flex;
+  flex: 1;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   min-width: 0;
   color: var(--muted);
@@ -831,7 +898,10 @@ h1 {
 }
 
 .undo-bar span {
-  display: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .log li {
@@ -1009,7 +1079,8 @@ h1 {
   list-style: disc;
 }
 
-.issue {
+.issue,
+.issue-ok {
   display: flex;
   gap: 8px;
   margin-bottom: 4px;
@@ -1136,7 +1207,7 @@ h1 {
     text-align: center;
   }
 
-  .day-open span {
+  .day small span {
     display: none;
   }
 
@@ -1248,8 +1319,23 @@ h1 {
     padding: 6px 0 2px;
   }
 
-  .absent-btn {
+  .row-action {
     margin: 0 0 0 auto;
+  }
+
+  .link,
+  .who-name {
+    min-height: 28px;
+  }
+
+  .modal-close {
+    width: 40px;
+    height: 40px;
+  }
+
+  .toast-close {
+    min-width: 32px;
+    min-height: 32px;
   }
 
   .undo-bar {
@@ -1258,24 +1344,17 @@ h1 {
     bottom: 0;
     left: 0;
     z-index: 10;
+    justify-content: space-between;
     padding: 12px 16px;
     border-top: 1px solid var(--line2);
     background: var(--surface);
-  }
-
-  .undo-bar span {
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .toast-region {
     bottom: 64px;
   }
 
-  body:has(.undo-bar) .toast-info {
+  .toast.is-repeat {
     display: none;
   }
 

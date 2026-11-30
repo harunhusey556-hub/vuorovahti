@@ -46,5 +46,7 @@ export function useSchedule(weekStart: string, today: string) {
     setNotice({ id: Date.now(), kind: 'info', text: 'Esimerkkidata palautettu.' })
   }, [weekStart, today, update])
 
-  return { state, dispatch, reset, notice, clearNotice: () => setNotice(null) }
+  const clearNotice = useCallback(() => setNotice(null), [])
+
+  return { state, dispatch, reset, notice, clearNotice }
 }

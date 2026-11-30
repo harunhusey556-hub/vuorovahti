@@ -34,7 +34,7 @@ export function SummaryBar({ data, summary, shiftCount, active, onToggle, onOpen
       value: risk,
       tone: risk > 0 ? 'red' : '',
       label: 'Ikkunaa riskissä',
-      detail: risk > 0 ? 'ei suoraa sijaista tai ristiriita' : 'aikaikkunat kunnossa',
+      detail: risk > 0 ? 'myöhässä, ristiriita tai ei ratkaisua' : 'aikaikkunat kunnossa',
     },
     {
       key: 'overtime',

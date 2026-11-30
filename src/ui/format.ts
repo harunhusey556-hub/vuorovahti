@@ -11,7 +11,4 @@ export function firstName(name: string): string {
   return name.split(' ')[0] ?? name
 }
 
-export function shortSiteName(name: string): string {
-  const word = name.split(/[ ,]+/).find((w) => w.length > 3) ?? name
-  return word.length > 5 ? `${word.slice(0, 4)}.` : word
-}
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)

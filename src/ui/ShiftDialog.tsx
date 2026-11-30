@@ -2,39 +2,43 @@ import { useState } from 'react'
 import type { Dispatch } from '../app/useSchedule'
 import { REGION_NAMES } from '../domain/regions'
 import { getShift, getSite, shiftEnd, shiftRange } from '../domain/schedule'
-import { formatDayMonth, formatRange, parseTime, toInputTime, weekdayLong } from '../domain/time'
+import { formatDayMonth, formatRange, parseTime, toInputTime, weekDates, weekdayLong, weekdayShort } from '../domain/time'
 import type { ScheduleData } from '../domain/types'
 import { hasErrors, validateShift } from '../domain/validation'
 import { DraftCheck, EmployeeSelect, IssueList, StartTimeInput } from './fields'
 import { requirementsText } from './format'
+import { Icon } from './Icon'
 import { Modal } from './Modal'
 
 interface Props {
   data: ScheduleData
   shiftId: string
+  today: string
   dispatch: Dispatch
   onClose: () => void
 }
 
-export function ShiftDialog({ data, shiftId, dispatch, onClose }: Props) {
+export function ShiftDialog({ data, shiftId, today, dispatch, onClose }: Props) {
   const shift = getShift(data, shiftId)
-  const present = data.employees.filter(
-    (e) => !data.absences.some((a) => a.employeeId === e.id && a.date === shift.date && a.fromMin < shiftEnd(shift)),
-  )
   const site = getSite(data, shift.siteId)
   const [employeeId, setEmployeeId] = useState(shift.employeeId ?? '')
+  const [date, setDate] = useState(shift.date)
   const [time, setTime] = useState(toInputTime(shift.start))
   const start = parseTime(time)
+  const present = data.employees.filter(
+    (e) => e.id === shift.employeeId || !data.absences.some((a) => a.employeeId === e.id && a.date === date && a.fromMin < shiftEnd(shift)),
+  )
   const editable = shift.status !== 'done'
-  const changed = (employeeId || null) !== shift.employeeId || start !== shift.start
+  const draft = { ...shift, employeeId: employeeId || null, date, start: start ?? shift.start }
+  const changed = draft.employeeId !== shift.employeeId || date !== shift.date || start !== shift.start
   const currentIssues = editable ? validateShift(data, shift) : []
-  const previewIssues = start === null ? [] : validateShift(data, { ...shift, employeeId: employeeId || null, start })
+  const previewIssues = start === null ? [] : validateShift(data, draft)
   const blocked = start === null || hasErrors(previewIssues)
   const warnings = previewIssues.length > 0 && !blocked
 
   const save = () => {
     if (start === null) return
-    const result = dispatch({ type: 'moveShift', shiftId, employeeId: employeeId || null, date: shift.date, start, acceptWarnings: warnings })
+    const result = dispatch({ type: 'moveShift', shiftId, employeeId: draft.employeeId, date, start, acceptWarnings: warnings })
     if (result.ok) onClose()
   }
 
@@ -48,9 +52,10 @@ export function ShiftDialog({ data, shiftId, dispatch, onClose }: Props) {
       onClose={onClose}
       footer={
         <>
-          {editable && shift.employeeId && (
+          {editable && shift.employeeId && shift.date <= today && (
             <button type="button" className="btn" onClick={markDone}>
-              ✓ Merkitse valmiiksi
+              <Icon name="check" />
+              Merkitse valmiiksi
             </button>
           )}
           {editable && (
@@ -65,7 +70,7 @@ export function ShiftDialog({ data, shiftId, dispatch, onClose }: Props) {
         <dt>Aika</dt>
         <dd>
           {weekdayLong(shift.date)} {formatDayMonth(shift.date)} klo {shiftRange(shift)}
-          {!editable && <span className="badge badge-done">valmis</span>}
+          {!editable && <span className="badge">{shift.employeeId ? 'valmis' : shift.openReason}</span>}
         </dd>
         <dt>Osoite</dt>
         <dd>
@@ -81,7 +86,7 @@ export function ShiftDialog({ data, shiftId, dispatch, onClose }: Props) {
         </dd>
         <dt>Vaatimukset</dt>
         <dd>{requirementsText(site)}</dd>
-        {shift.openReason && (
+        {editable && shift.openReason && (
           <>
             <dt>Avoin, koska</dt>
             <dd>{shift.openReason}</dd>
@@ -99,6 +104,18 @@ export function ShiftDialog({ data, shiftId, dispatch, onClose }: Props) {
       {editable && (
         <fieldset className="form">
           <legend>Siirrä vuoro</legend>
+          <label>
+            Päivä
+            <select value={date} onChange={(e) => setDate(e.target.value)}>
+              {weekDates(data.weekStart)
+                .filter((d) => d >= today || d === shift.date)
+                .map((d) => (
+                  <option key={d} value={d}>
+                    {weekdayShort(d)} {formatDayMonth(d)}
+                  </option>
+                ))}
+            </select>
+          </label>
           <EmployeeSelect employees={present} value={employeeId} onChange={setEmployeeId} />
           <StartTimeInput value={time} onChange={setTime} />
           {changed && <DraftCheck issues={previewIssues} validTime={start !== null} />}

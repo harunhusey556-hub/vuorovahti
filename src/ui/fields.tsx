@@ -1,14 +1,20 @@
 import type { Employee, Issue } from '../domain/types'
+import { Icon } from './Icon'
 
 export function IssueList({ issues, emptyText }: { issues: Issue[]; emptyText?: string }) {
-  if (issues.length === 0) return emptyText ? <p className="issue-ok">✓ {emptyText}</p> : null
+  if (issues.length === 0) {
+    return emptyText ? (
+      <p className="issue-ok">
+        <Icon name="check" />
+        {emptyText}
+      </p>
+    ) : null
+  }
   return (
-    <ul className="issues">
+    <ul>
       {issues.map((issue, i) => (
         <li key={i} className={`issue issue-${issue.severity}`}>
-          <span className="issue-icon" aria-hidden="true">
-            {issue.severity === 'error' ? '⛔' : '⚠'}
-          </span>
+          <Icon name={issue.severity === 'error' ? 'cross' : 'alert'} />
           <span>
             <span className="sr-only">{issue.severity === 'error' ? 'Estää: ' : 'Varoitus: '}</span>
             {issue.message}

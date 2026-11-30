@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { Dispatch } from '../app/useSchedule'
 import { shiftsOpenedByAbsence } from '../domain/commands'
-import { getEmployee, getSite, shiftRange } from '../domain/schedule'
-import { formatDayMonth, parseTime, weekdayLong } from '../domain/time'
+import { getEmployee, getShift, getSite, shiftRange } from '../domain/schedule'
+import { formatDayMonth, formatRange, parseTime, weekdayLong } from '../domain/time'
 import type { AbsenceReason, ScheduleData } from '../domain/types'
 import { Modal } from './Modal'
 
@@ -88,11 +88,15 @@ export function AbsenceDialog({ data, employeeId: initialId, date, dispatch, onC
             <p className="muted small">Ei avautuvia vuoroja.</p>
           ) : (
             <ul className="small">
-              {affected.map((s) => (
-                <li key={s.id}>
-                  {shiftRange(s)} {getSite(data, s.siteId).name}
-                </li>
-              ))}
+              {affected.map((s) => {
+                const { start } = getShift(data, s.id)
+                return (
+                  <li key={s.id}>
+                    {shiftRange(s)} {getSite(data, s.siteId).name}
+                    {s.start > start && ` (${formatRange(start, s.start)} jää hänelle)`}
+                  </li>
+                )
+              })}
             </ul>
           )}
           <p className="small muted">Vuorot siirtyvät avoimiksi, ja järjestelmä ehdottaa niille sijaiset kiireellisyysjärjestyksessä.</p>

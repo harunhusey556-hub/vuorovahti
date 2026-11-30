@@ -6,3 +6,11 @@ afterEach(() => {
   cleanup()
   localStorage.clear()
 })
+
+// jsdom ei toteuta näitä selainrajapintoja.
+Element.prototype.scrollIntoView = () => {}
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}

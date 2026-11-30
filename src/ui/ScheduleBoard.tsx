@@ -1,48 +1,89 @@
-import type { CSSProperties, ReactNode } from 'react'
-import { exceedsContract, getSite, shiftEnd, shiftRange, shiftsOn, weeklyHours } from '../domain/schedule'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { absenceLabel, exceedsContract, getSite, shiftEnd, shiftRange, shiftsOn, weeklyHours } from '../domain/schedule'
 import { formatHours, formatTime } from '../domain/time'
 import type { Employee, ScheduleData, Shift } from '../domain/types'
 import { hasErrors, validateShift } from '../domain/validation'
-import { firstName, shortSiteName } from './format'
-
-const DAY_START = 5 * 60
-const DAY_END = 21 * 60
-const SPAN = DAY_END - DAY_START
-const HOURS = Array.from({ length: SPAN / 60 + 1 }, (_, i) => DAY_START / 60 + i)
+import { capitalize } from './format'
 
 interface Props {
   data: ScheduleData
   date: string
-  isPast: boolean
+  nowMin: number | undefined
+  canEdit: boolean
   compact: boolean
   highlight: string[]
   highlightEmployees: string[]
   onShiftClick: (shiftId: string) => void
+  onEmployeeClick: (employeeId: string) => void
   onMarkAbsent: (employeeId: string) => void
+  onClearAbsence: (employeeId: string) => void
 }
 
-const pct = (min: number) => `${(min / SPAN) * 100}%`
+// Arvio lohkoon mahtuvasta tekstistä: Inter 11 px lihavoituna vie noin 6 px merkiltä.
+const fits = (text: string, px: number) => text.length * 6 + 5 <= px
 
-export function ScheduleBoard({ data, date, isPast, compact, highlight, highlightEmployees, onShiftClick, onMarkAbsent }: Props) {
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0))
+    observer.observe(ref.current!)
+    return () => observer.disconnect()
+  }, [])
+  return [ref, width] as const
+}
+
+export function ScheduleBoard({ data, date, nowMin, canEdit, compact, highlight, highlightEmployees, onShiftClick, ...actions }: Props) {
+  const [axisRef, trackWidth] = useWidth()
+  // Asiakkaiden aikaikkunat rajaavat vuorot, joten akseli kattaa kaikki vuorot.
+  const dayStart = Math.floor(Math.min(...data.sites.map((s) => s.window.start)) / 60) * 60
+  const dayEnd = Math.ceil(Math.max(...data.sites.map((s) => s.window.end)) / 60) * 60
+  const span = dayEnd - dayStart
+  const pct = (min: number) => `${(min / span) * 100}%`
+  const hours = Array.from({ length: span / 60 + 1 }, (_, i) => dayStart / 60 + i)
   const dayShifts = shiftsOn(data, date)
   const rowOf = (s: Shift) => s.employeeId ?? s.openedFrom ?? null
   const open = dayShifts.filter((s) => rowOf(s) === null)
-  const block = (s: Shift) => <ShiftBlock key={s.id} data={data} shift={s} highlighted={highlight.includes(s.id)} onClick={onShiftClick} />
+  const showNow = nowMin !== undefined && nowMin > dayStart && nowMin < dayEnd
+
+  // Kun vuoro jatkuu suoraan toisena lohkona samalla rivillä, yhteistä kellonaikaa ei toisteta.
+  const adjoins = (s: Shift, at: number, edge: (o: Shift) => number) =>
+    dayShifts.some((o) => o !== s && rowOf(o) === rowOf(s) && edge(o) === at)
+
+  const block = (s: Shift) => (
+    <ShiftBlock
+      key={s.id}
+      data={data}
+      shift={s}
+      left={pct(s.start - dayStart)}
+      width={pct(s.durationMin)}
+      right={pct(dayEnd - shiftEnd(s))}
+      times={[!adjoins(s, s.start, shiftEnd), !adjoins(s, shiftEnd(s), (o) => o.start)]}
+      px={(trackWidth * s.durationMin) / span}
+      highlighted={highlight.includes(s.id)}
+      onClick={onShiftClick}
+    />
+  )
 
   return (
-    <section className={`board${compact ? ' is-compact' : ''}`} aria-labelledby="board-title">
+    <section
+      className={`board${compact ? ' is-compact' : ''}`}
+      aria-labelledby="board-title"
+      style={{ '--hour': `${(60 / span) * 100}%` } as CSSProperties}
+    >
       <div className="side-head">
         <h2 id="board-title">{compact ? 'Päivä taustalla' : 'Päivän vuorot'}</h2>
         <span className="muted small">{dayShifts.length} vuoroa</span>
       </div>
-      <div className="axis" aria-hidden="true">
-        {HOURS.map((h) => (
-          <span key={h} style={{ left: pct(h * 60 - DAY_START) }}>
+      <div className="axis" aria-hidden="true" ref={axisRef}>
+        {hours.map((h) => (
+          <span key={h} style={{ left: pct(h * 60 - dayStart) }}>
             {h}
           </span>
         ))}
       </div>
       <div className="rows" role="list" aria-label="Vuorot työntekijöittäin">
+        {showNow && <div className="now" style={{ '--at': (nowMin - dayStart) / span } as CSSProperties} title={`Nyt ${formatTime(nowMin)}`} />}
         {open.length > 0 && (
           <div className="row is-open" role="listitem" aria-label="Avoimet vuorot">
             <div className="who">
@@ -53,16 +94,7 @@ export function ScheduleBoard({ data, date, isPast, compact, highlight, highligh
           </div>
         )}
         {data.employees.map((e) => (
-          <EmployeeRow
-            key={e.id}
-            data={data}
-            employee={e}
-            date={date}
-            compact={compact}
-            canMarkAbsent={!isPast}
-            highlighted={highlightEmployees.includes(e.id)}
-            onMarkAbsent={onMarkAbsent}
-          >
+          <EmployeeRow key={e.id} data={data} employee={e} date={date} canEdit={canEdit} compact={compact} highlighted={highlightEmployees.includes(e.id)} {...actions}>
             {dayShifts.filter((s) => rowOf(s) === e.id).map(block)}
           </EmployeeRow>
         ))}
@@ -78,18 +110,17 @@ export function ScheduleBoard({ data, date, isPast, compact, highlight, highligh
   )
 }
 
-interface RowProps {
+interface RowProps extends Pick<Props, 'onEmployeeClick' | 'onMarkAbsent' | 'onClearAbsence'> {
   data: ScheduleData
   employee: Employee
   date: string
+  canEdit: boolean
   compact: boolean
-  canMarkAbsent: boolean
   highlighted: boolean
-  onMarkAbsent: (employeeId: string) => void
   children: ReactNode
 }
 
-function EmployeeRow({ data, employee, date, compact, canMarkAbsent, highlighted, onMarkAbsent, children }: RowProps) {
+function EmployeeRow({ data, employee, date, canEdit, compact, highlighted, onEmployeeClick, onMarkAbsent, onClearAbsence, children }: RowProps) {
   const hours = weeklyHours(data, employee.id)
   const over = exceedsContract(hours, employee)
   const absence = data.absences.find((a) => a.employeeId === employee.id && a.date === date)
@@ -97,20 +128,24 @@ function EmployeeRow({ data, employee, date, compact, canMarkAbsent, highlighted
   return (
     <div className={`row${highlighted ? ' is-highlighted' : ''}${absence ? ' is-absent' : ''}`} role="listitem" aria-label={employee.name}>
       <div className="who">
-        {compact ? firstName(employee.name) : employee.name}
+        <button type="button" className="who-name" onClick={() => onEmployeeClick(employee.id)} title="Näytä tiedot">
+          {employee.name}
+        </button>
         {absence ? (
-          <small className="red">
-            {absence.reason === 'sairas' ? 'Sairas' : 'Poissa'}
-            {absence.fromMin > 0 && ` klo ${formatTime(absence.fromMin)} alkaen`}
-          </small>
+          <small className="red">{capitalize(absenceLabel(absence))}</small>
         ) : (
           <small className={over ? 'amber' : undefined} title="Viikon tunnit / sopimustunnit">
             {formatHours(hours)} / {formatHours(employee.contractHoursWeek)}
           </small>
         )}
-        {!compact && !absence && canMarkAbsent && (
-          <button type="button" className="link absent-btn" onClick={() => onMarkAbsent(employee.id)} aria-label={`Merkitse poissa: ${employee.name}`}>
-            Merkitse poissa
+        {canEdit && (absence || !compact) && (
+          <button
+            type="button"
+            className="link row-action"
+            onClick={() => (absence ? onClearAbsence : onMarkAbsent)(employee.id)}
+            aria-label={`${absence ? 'Peru poissaolo' : 'Merkitse poissa'}: ${employee.name}`}
+          >
+            {absence ? 'Peru poissaolo' : 'Merkitse poissa'}
           </button>
         )}
       </div>
@@ -122,38 +157,52 @@ function EmployeeRow({ data, employee, date, compact, canMarkAbsent, highlighted
 interface ShiftBlockProps {
   data: ScheduleData
   shift: Shift
+  left: string
+  width: string
+  right: string
+  times: [start: boolean, end: boolean]
+  px: number
   highlighted: boolean
   onClick: (id: string) => void
 }
 
-function ShiftBlock({ data, shift, highlighted, onClick }: ShiftBlockProps) {
+function ShiftBlock({ data, shift, left, width, right, times, px, highlighted, onClick }: ShiftBlockProps) {
   const site = getSite(data, shift.siteId)
   const issues = shift.status === 'done' ? [] : validateShift(data, shift)
   const error = hasErrors(issues)
   const warn = !error && issues.length > 0
-  const kind = shift.employeeId === null ? 'open' : shift.status === 'done' ? 'done' : 'planned'
+  const kind = shift.status === 'done' ? 'done' : shift.employeeId === null ? 'open' : 'planned'
   const range = shiftRange(shift)
-  const start = Math.max(shift.start, DAY_START)
-  const end = Math.min(shiftEnd(shift), DAY_END)
-  const style: CSSProperties = { left: pct(start - DAY_START), width: pct(end - start) }
+  const state = [
+    kind === 'done' && (shift.employeeId ? 'valmis' : shift.openReason?.toLowerCase()),
+    kind === 'open' && 'avoin',
+    shift.customerNotice && 'asiakkaalle ilmoitettava',
+    error && 'ristiriita',
+    warn && 'varoitus',
+  ].filter(Boolean)
+  const label = [`${site.name} ${range}`, ...state].join(', ')
   return (
     <>
       <button
         type="button"
         className={`blk blk-${kind}${error ? ' has-error' : ''}${warn ? ' has-warning' : ''}${highlighted ? ' is-highlighted' : ''}${shift.customerNotice ? ' is-notified' : ''}`}
-        style={style}
+        style={{ left, width }}
         onClick={() => onClick(shift.id)}
-        title={`${site.name} ${range}${shift.customerNotice ? ', asiakkaalle ilmoitettava' : ''}`}
-        aria-label={`${site.name} ${range}${kind === 'done' ? ', valmis' : ''}${kind === 'open' ? ', avoin' : ''}${error ? ', ristiriita' : ''}${warn ? ', varoitus' : ''}`}
+        title={label}
+        aria-label={label}
       >
-        {shortSiteName(site.name)}
+        {fits(site.name, px) ? site.name : site.shortName}
       </button>
-      <span className="blk-time" style={{ left: style.left }} aria-hidden="true">
-        {formatTime(shift.start)}
-      </span>
-      <span className="blk-time is-end" style={{ right: pct(DAY_END - end) }} aria-hidden="true">
-        {formatTime(shiftEnd(shift))}
-      </span>
+      {times[0] && (
+        <span className="blk-time" style={{ left }} aria-hidden="true">
+          {formatTime(shift.start)}
+        </span>
+      )}
+      {times[1] && (
+        <span className="blk-time is-end" style={{ right }} aria-hidden="true">
+          {formatTime(shiftEnd(shift))}
+        </span>
+      )}
     </>
   )
 }
