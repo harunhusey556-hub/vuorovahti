@@ -186,6 +186,10 @@ button {
   min-height: 100vh;
 }
 
+.app:has(.board.is-compact) {
+  grid-template-columns: 224px minmax(0, 1fr) minmax(400px, 40vw);
+}
+
 .rail {
   position: sticky;
   top: 0;
@@ -316,7 +320,7 @@ h1 {
   flex-direction: column;
   gap: 34px;
   min-width: 0;
-  padding: 30px 24px 40px;
+  padding: 30px 20px 40px;
 }
 
 .side-head {
@@ -608,14 +612,14 @@ h1 {
   flex-direction: column;
   align-items: flex-start;
   padding: 4px 8px 4px 0;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
   line-height: 1.25;
 }
 
 .who small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -653,7 +657,7 @@ h1 {
 .track {
   position: relative;
   align-self: stretch;
-  min-height: 56px;
+  min-height: 62px;
   container-type: inline-size;
   border-left: 1px solid var(--grid);
   background: repeating-linear-gradient(90deg, transparent 0 calc(6.25% - 1px), var(--grid) calc(6.25% - 1px) 6.25%);
@@ -662,9 +666,9 @@ h1 {
 .blk {
   position: absolute;
   top: 50%;
-  height: 24px;
+  height: 26px;
   margin-left: 1px;
-  padding: 0 2px;
+  padding: 0 1px;
   overflow: hidden;
   transform: translateY(-50%);
   border: 1px solid var(--block-edge);
@@ -672,9 +676,9 @@ h1 {
   background: var(--block);
   color: var(--block-ink);
   letter-spacing: -0.02em;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
-  line-height: 22px;
+  line-height: 24px;
   white-space: nowrap;
   text-overflow: clip;
   text-align: left;
@@ -685,7 +689,7 @@ h1 {
   top: 3px;
   margin-left: 2px;
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 10.5px;
   line-height: 1;
   white-space: nowrap;
   pointer-events: none;
@@ -698,6 +702,10 @@ h1 {
 }
 
 @container (max-width: 300px) {
+  .blk-time {
+    font-size: 9.5px;
+  }
+
   .blk-time.is-end {
     display: none;
   }
@@ -742,10 +750,10 @@ h1 {
 
 .axis {
   position: relative;
-  height: 20px;
+  height: 22px;
   margin-left: 180px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   container-type: inline-size;
 }
@@ -811,20 +819,17 @@ h1 {
 }
 
 .is-compact .row {
-  grid-template-columns: 88px minmax(0, 1fr);
+  grid-template-columns: 96px minmax(0, 1fr);
   min-height: 42px;
 }
 
 .is-compact .axis {
-  margin-left: 88px;
+  margin-left: 96px;
 }
 
 .is-compact .blk {
-  height: 21px;
-  padding: 0 1px;
-  letter-spacing: -0.02em;
-  font-size: 10px;
-  line-height: 19px;
+  height: 24px;
+  line-height: 22px;
 }
 
 /* Loki */
