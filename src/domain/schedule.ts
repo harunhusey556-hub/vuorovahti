@@ -21,8 +21,17 @@ export function shiftRange(shift: Pick<Shift, 'start' | 'durationMin'>): string 
 
 export const isOpen = (shift: Shift) => shift.employeeId === null && shift.status === 'planned'
 
-export function absenceLabel({ reason, fromMin }: Pick<Absence, 'reason' | 'fromMin'>): string {
-  return `${reason === 'sairas' ? 'sairas' : 'poissa'} ${fromMin > 0 ? `klo ${formatTime(fromMin)} alkaen` : 'koko päivän'}`
+type AbsenceSpan = Pick<Absence, 'fromMin' | 'toMin'>
+
+export function absenceLabel({ reason, note, fromMin, toMin }: Pick<Absence, 'reason' | 'note'> & AbsenceSpan): string {
+  const what = reason === 'sairas' ? 'sairas' : note ? `poissa (${note})` : 'poissa'
+  const when =
+    toMin !== undefined ? `klo ${formatRange(fromMin, toMin)}` : fromMin > 0 ? `klo ${formatTime(fromMin)} alkaen` : 'koko päivän'
+  return `${what} ${when}`
+}
+
+export function absenceCovers({ fromMin, toMin }: AbsenceSpan, start: number, end: number): boolean {
+  return end > fromMin && (toMin === undefined || start < toMin)
 }
 
 export function shiftsOn(data: ScheduleData, date: string): Shift[] {

@@ -47,7 +47,9 @@ export interface Absence {
   employeeId: string
   date: string
   fromMin: number // 0 = koko päivä
+  toMin?: number // puuttuu = päivän loppuun
   reason: AbsenceReason
+  note?: string
 }
 
 export interface ScheduleData {

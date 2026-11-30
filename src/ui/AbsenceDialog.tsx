@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Dispatch } from '../app/useSchedule'
 import { shiftsOpenedByAbsence } from '../domain/commands'
-import { getEmployee, getShift, getSite, shiftRange } from '../domain/schedule'
+import { getEmployee, getShift, getSite, shiftEnd, shiftRange } from '../domain/schedule'
 import { formatDayMonth, formatRange, parseTime, weekdayLong } from '../domain/time'
 import type { AbsenceReason, ScheduleData } from '../domain/types'
 import { Modal } from './Modal'
@@ -18,14 +18,20 @@ export function AbsenceDialog({ data, employeeId: initialId, date, dispatch, onC
   const [employeeId, setEmployeeId] = useState(initialId ?? '')
   const present = data.employees.filter((e) => !data.absences.some((a) => a.employeeId === e.id && a.date === date))
   const [reason, setReason] = useState<AbsenceReason>('sairas')
-  const [wholeDay, setWholeDay] = useState(true)
-  const [time, setTime] = useState('12:00')
-  const fromMin = wholeDay ? 0 : parseTime(time)
-  const affected = fromMin === null || !employeeId ? [] : shiftsOpenedByAbsence(data, employeeId, date, fromMin)
+  const [note, setNote] = useState('')
+  const [scope, setScope] = useState<'day' | 'from' | 'range'>('day')
+  const [from, setFrom] = useState('12:00')
+  const [to, setTo] = useState('14:00')
+  const fromMin = scope === 'day' ? 0 : parseTime(from)
+  const toMin = scope === 'range' ? parseTime(to) : undefined
+  const invalidRange = fromMin !== null && toMin !== undefined && (toMin === null || toMin <= fromMin)
+  const valid = fromMin !== null && !invalidRange && !!employeeId
+  const span = valid ? { fromMin, ...(toMin != null && { toMin }) } : null
+  const affected = span ? shiftsOpenedByAbsence(data, employeeId, date, span) : []
 
   const save = () => {
-    if (fromMin === null || !employeeId) return
-    if (dispatch({ type: 'markAbsent', employeeId, date, fromMin, reason }).ok) onClose()
+    if (!span) return
+    if (dispatch({ type: 'markAbsent', employeeId, date, ...span, reason, note }).ok) onClose()
   }
 
   return (
@@ -33,7 +39,7 @@ export function AbsenceDialog({ data, employeeId: initialId, date, dispatch, onC
       title={employeeId ? `Merkitse poissa: ${getEmployee(data, employeeId).name}` : 'Merkitse poissa'}
       onClose={onClose}
       footer={
-        <button type="button" className="btn btn-primary" onClick={save} disabled={fromMin === null || !employeeId}>
+        <button type="button" className="btn btn-primary" onClick={save} disabled={!valid}>
           Merkitse poissa ja avaa vuorot
         </button>
       }
@@ -64,24 +70,36 @@ export function AbsenceDialog({ data, employeeId: initialId, date, dispatch, onC
             <input type="radio" name="reason" checked={reason === 'muu'} onChange={() => setReason('muu')} /> Muu poissaolo
           </label>
         </fieldset>
+        {reason === 'muu' && (
+          <label>
+            Lisätieto (valinnainen)
+            <input type="text" value={note} maxLength={60} placeholder="esim. lääkäri, koulutus" onChange={(e) => setNote(e.target.value)} />
+          </label>
+        )}
         <fieldset className="radio-group">
           <legend>Milloin</legend>
           <label>
-            <input type="radio" name="scope" checked={wholeDay} onChange={() => setWholeDay(true)} /> Koko päivä
+            <input type="radio" name="scope" checked={scope === 'day'} onChange={() => setScope('day')} /> Koko päivä
           </label>
           <label>
-            <input type="radio" name="scope" checked={!wholeDay} onChange={() => setWholeDay(false)} /> Alkaen klo
+            <input type="radio" name="scope" checked={scope === 'from'} onChange={() => setScope('from')} /> Alkaen klo
           </label>
-          {!wholeDay && (
-            <input
-              type="time"
-              step={300}
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-              aria-label="Poissa alkaen kellonaika"
-            />
-          )}
+          <label>
+            <input type="radio" name="scope" checked={scope === 'range'} onChange={() => setScope('range')} /> Aikavälillä
+          </label>
         </fieldset>
+        {scope !== 'day' && (
+          <div className="time-range">
+            <input type="time" step={300} value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Poissa alkaen" />
+            {scope === 'range' && (
+              <>
+                <span aria-hidden="true">–</span>
+                <input type="time" step={300} value={to} onChange={(e) => setTo(e.target.value)} aria-label="Poissa asti" />
+              </>
+            )}
+          </div>
+        )}
+        {invalidRange && <p className="red small">Loppuajan pitää olla alkuajan jälkeen.</p>}
         <div className="preview" aria-live="polite">
           <h3 className="section-title">Avautuvat vuorot ({affected.length})</h3>
           {affected.length === 0 ? (
@@ -89,11 +107,14 @@ export function AbsenceDialog({ data, employeeId: initialId, date, dispatch, onC
           ) : (
             <ul className="small">
               {affected.map((s) => {
-                const { start } = getShift(data, s.id)
+                const original = getShift(data, s.id)
+                const { start } = original
+                const end = shiftEnd(original)
+                const kept = [s.start > start && formatRange(start, s.start), shiftEnd(s) < end && formatRange(shiftEnd(s), end)].filter(Boolean)
                 return (
                   <li key={s.id}>
                     {shiftRange(s)} {getSite(data, s.siteId).name}
-                    {s.start > start && ` (${formatRange(start, s.start)} jää hänelle)`}
+                    {kept.length > 0 && ` (${kept.join(' ja ')} ${kept.length > 1 ? 'jäävät' : 'jää'} hänelle)`}
                   </li>
                 )
               })}

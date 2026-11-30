@@ -167,6 +167,32 @@ describe('osittainen poissaolo ja sen peruminen', () => {
     expect(mustRun(state, { type: 'undo' }).data).toEqual(jussiFromNoon().data)
   })
 
+  it('aikaväli kesken vuoron avaa vain keskiosan, ja peruminen yhdistää osat takaisin', () => {
+    const absent = mustRun(seedState(), {
+      type: 'markAbsent',
+      employeeId: 'e6',
+      date: MONDAY,
+      fromMin: 11 * 60 + 30,
+      toMin: 12 * 60,
+      reason: 'muu',
+      note: ' lääkäri ',
+    })
+    const kept = absent.data.shifts.filter((s) => s.date === MONDAY && s.siteId === 's2' && s.employeeId === 'e6')
+    expect(kept.map((s) => [s.start, shiftEnd(s)])).toEqual([
+      [11 * 60, 11 * 60 + 30],
+      [12 * 60, 12 * 60 + 30],
+    ])
+    expect(shiftAt(absent.data, MONDAY, 's2', null)).toMatchObject({ start: 11 * 60 + 30, durationMin: 30, openedFrom: 'e6' })
+    expect(siteIds(absent)).toEqual(['s2'])
+    expect(absent.log.at(-1)?.message).toMatch(/Jussi Harjanne poissa \(lääkäri\) klo 11\.30–12\.00 .* 1 vuoro avautui/)
+    expect(mustRun(absent, { type: 'clearAbsence', employeeId: 'e6', date: MONDAY }).data).toEqual(seedState().data)
+  })
+
+  it('aikavälin loppu ei saa edeltää alkua', () => {
+    const result = run(seedState(), { type: 'markAbsent', employeeId: 'e6', date: MONDAY, fromMin: 12 * 60, toMin: 12 * 60, reason: 'sairas' })
+    expect(result.ok).toBe(false)
+  })
+
   it('peruminen ei vie sijaiselle jo annettua vuoroa', () => {
     let state = mikkoSick()
     const school = shiftAt(state.data, MONDAY, 's4', null)

@@ -1,7 +1,7 @@
-import { absenceLabel, getEmployee, getShift, getSite, shiftEnd, shiftRange } from './schedule'
+import { absenceCovers, absenceLabel, getEmployee, getShift, getSite, shiftEnd, shiftRange } from './schedule'
 import type { SplitPart } from './substitutes'
 import { formatDayMonth, formatTime, plural, weekdayShort } from './time'
-import type { AbsenceReason, AppState, Issue, ScheduleData, Shift } from './types'
+import type { Absence, AbsenceReason, AppState, Issue, ScheduleData, Shift } from './types'
 import { hasErrors, validateShift, type ShiftDraft } from './validation'
 
 type SplitPartInput = Pick<SplitPart, 'employeeId' | 'start' | 'durationMin'>
@@ -12,7 +12,7 @@ export type Command =
   | { type: 'createShift'; siteId: string; employeeId: string | null; date: string; start: number; acceptWarnings?: boolean }
   | { type: 'moveShift'; shiftId: string; employeeId: string | null; date: string; start: number; acceptWarnings?: boolean }
   | { type: 'markDone'; shiftId: string }
-  | { type: 'markAbsent'; employeeId: string; date: string; fromMin: number; reason: AbsenceReason }
+  | { type: 'markAbsent'; employeeId: string; date: string; fromMin: number; toMin?: number; reason: AbsenceReason; note?: string }
   | { type: 'clearAbsence'; employeeId: string; date: string }
   | { type: 'assignSubstitute'; shiftId: string; employeeId: string; start?: number; acceptWarnings?: boolean }
   | { type: 'splitShift'; shiftId: string; parts: [SplitPartInput, SplitPartInput]; acceptWarnings?: boolean }
@@ -40,11 +40,20 @@ function nameOf(data: ScheduleData, employeeId: string | null): string {
   return employeeId ? getEmployee(data, employeeId).name : 'avoin'
 }
 
-// Jos poissaolo alkaa kesken vuoron, avautuu vain loppuosa; alkuosa jää tekijälle.
-export function shiftsOpenedByAbsence(data: ScheduleData, employeeId: string, date: string, fromMin: number): Shift[] {
+// Vuorosta avautuu vain poissaolon kattama osa; sitä ennen ja sen jälkeen olevat osat jäävät tekijälle.
+export function shiftsOpenedByAbsence(
+  data: ScheduleData,
+  employeeId: string,
+  date: string,
+  span: Pick<Absence, 'fromMin' | 'toMin'>,
+): Shift[] {
   return data.shifts
-    .filter((s) => s.employeeId === employeeId && s.date === date && s.status !== 'done' && shiftEnd(s) > fromMin)
-    .map((s) => (s.start >= fromMin ? s : { ...s, start: fromMin, durationMin: shiftEnd(s) - fromMin }))
+    .filter((s) => s.employeeId === employeeId && s.date === date && s.status !== 'done' && absenceCovers(span, s.start, shiftEnd(s)))
+    .map((s) => {
+      const start = Math.max(s.start, span.fromMin)
+      const end = Math.min(shiftEnd(s), span.toMin ?? Infinity)
+      return { ...s, start, durationMin: end - start }
+    })
     .sort((a, b) => a.start - b.start)
 }
 
@@ -92,12 +101,12 @@ function withoutAbsence(data: ScheduleData, employeeId: string, date: string) {
   for (const open of data.shifts) {
     if (open.openedFrom !== employeeId || open.date !== date || open.employeeId !== null) continue
     restored++
-    const head = shifts.find(
-      (s) => s.id === open.splitFrom && s.employeeId === employeeId && s.status === 'planned' && shiftEnd(s) === open.start,
-    )
-    shifts = head
-      ? shifts.filter((s) => s.id !== open.id).map((s) => (s === head ? { ...s, durationMin: s.durationMin + open.durationMin } : s))
-      : shifts.map((s) => (s === open ? reassigned(open, employeeId, open.start) : s))
+    const keptPart = (s: Shift) => s.id !== open.id && s.employeeId === employeeId && s.status === 'planned'
+    const head = shifts.find((s) => keptPart(s) && s.id === open.splitFrom && shiftEnd(s) === open.start)
+    const tail = shifts.find((s) => keptPart(s) && s.splitFrom === (open.splitFrom ?? open.id) && s.start === shiftEnd(open))
+    const merged = head ?? reassigned(open, employeeId, open.start)
+    const durationMin = (head?.durationMin ?? 0) + open.durationMin + (tail?.durationMin ?? 0)
+    shifts = shifts.flatMap((s) => (s.id === merged.id ? [{ ...merged, durationMin }] : s.id === open.id || s.id === tail?.id ? [] : [s]))
   }
   const absences = data.absences.filter((a) => !(a.employeeId === employeeId && a.date === date))
   return { data: { ...data, shifts, absences }, restored }
@@ -172,26 +181,35 @@ export function applyCommand(state: AppState, command: Command, ctx: CommandCont
     }
 
     case 'markAbsent': {
-      const { employeeId, date, fromMin, reason } = command
+      const { employeeId, date, fromMin, toMin, reason } = command
+      const note = reason === 'muu' ? command.note?.trim() || undefined : undefined
       if (date < ctx.today) return reject(state, 'Mennyttä päivää ei voi muuttaa.')
+      if (toMin !== undefined && toMin <= fromMin) return reject(state, 'Poissaolon loppuajan pitää olla alkuajan jälkeen.')
       const employee = getEmployee(data, employeeId)
-      const label = absenceLabel({ reason, fromMin })
+      const absence: Absence = { id: newId(state, 'ab'), employeeId, date, fromMin, reason, ...(toMin !== undefined && { toMin }), ...(note && { note }) }
+      const label = absenceLabel(absence)
       // Uusi merkintä korvaa aiemman: ensin palautetaan aiemman avaamat vuorot.
       const base = withoutAbsence(data, employeeId, date).data
-      const opened = shiftsOpenedByAbsence(base, employeeId, date, fromMin)
+      const opened = shiftsOpenedByAbsence(base, employeeId, date, absence)
       const openFields = { employeeId: null, openReason: `${employee.name} ${label}`, openedFrom: employeeId }
+      let pieces = 0
+      const pieceId = () => `${newId(state, 'sh')}-${++pieces}`
       let shifts = base.shifts
       for (const part of opened) {
         const original = getShift(base, part.id)
-        shifts =
-          part.start === original.start
-            ? shifts.map((s) => (s.id === part.id ? { ...s, ...openFields } : s))
-            : [
-                ...shifts.map((s) => (s.id === part.id ? { ...s, durationMin: fromMin - s.start } : s)),
-                { ...part, ...openFields, id: newId(state, 'sh'), splitFrom: part.id },
-              ]
+        const head = part.start > original.start && { ...original, durationMin: part.start - original.start }
+        const open = head ? { ...part, ...openFields, id: pieceId(), splitFrom: original.id } : { ...part, ...openFields }
+        const tailStart = shiftEnd(part)
+        const tail = tailStart < shiftEnd(original) && {
+          ...original,
+          id: pieceId(),
+          start: tailStart,
+          durationMin: shiftEnd(original) - tailStart,
+          splitFrom: original.id,
+        }
+        shifts = shifts.flatMap((s) => (s.id === original.id ? [head, open, tail].filter((p): p is Shift => !!p) : [s]))
       }
-      const absences = [...base.absences, { id: newId(state, 'ab'), employeeId, date, fromMin, reason }]
+      const absences = [...base.absences, absence]
       const summary = opened.length === 0 ? 'ei avautuvia vuoroja' : `${plural(opened.length, 'vuoro', 'vuoroa')} avautui`
       return commit(
         state,

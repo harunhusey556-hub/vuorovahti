@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Dispatch } from '../app/useSchedule'
 import { REGION_NAMES } from '../domain/regions'
-import { getShift, getSite, shiftEnd, shiftRange } from '../domain/schedule'
+import { absenceCovers, getShift, getSite, shiftEnd, shiftRange } from '../domain/schedule'
 import { formatDayMonth, formatRange, parseTime, toInputTime, weekDates, weekdayLong, weekdayShort } from '../domain/time'
 import type { ScheduleData } from '../domain/types'
 import { hasErrors, validateShift } from '../domain/validation'
@@ -26,7 +26,7 @@ export function ShiftDialog({ data, shiftId, today, dispatch, onClose }: Props) 
   const [time, setTime] = useState(toInputTime(shift.start))
   const start = parseTime(time)
   const present = data.employees.filter(
-    (e) => e.id === shift.employeeId || !data.absences.some((a) => a.employeeId === e.id && a.date === date && a.fromMin < shiftEnd(shift)),
+    (e) => e.id === shift.employeeId || !data.absences.some((a) => a.employeeId === e.id && a.date === date && absenceCovers(a, shift.start, shiftEnd(shift))),
   )
   const editable = shift.status !== 'done'
   const draft = { ...shift, employeeId: employeeId || null, date, start: start ?? shift.start }

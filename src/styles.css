@@ -1124,12 +1124,19 @@ main > .log {
 }
 
 .form select,
-.form input[type='time'] {
+.form input[type='time'],
+.form input[type='text'] {
   min-height: 38px;
   padding: 0 10px;
   border: 1px solid var(--line2);
   border-radius: 7px;
   background: var(--surface);
+}
+
+.time-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .radio-group {
