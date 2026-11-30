@@ -44,6 +44,13 @@ export default function App() {
   const pending = summary.openShiftIds.length
   const close = () => setDialog(null)
 
+  const showShift = (shiftId: string) => {
+    const decision = document.getElementById(`paatos-${shiftId}`)
+    if (!decision) return setDialog({ kind: 'shift', shiftId })
+    decision.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    decision.animate?.([{ backgroundColor: '#fbf1df' }, { backgroundColor: 'transparent' }], 1600)
+  }
+
   const confirmReset = () => {
     if (window.confirm('Palautetaanko esimerkkidata? Kaikki muutokset ja loki poistetaan.')) {
       reset()
@@ -66,7 +73,7 @@ export default function App() {
       compact={open.length > 0}
       highlight={focusFilter === 'risk' ? summary.atRiskShiftIds : focusFilter === 'open' ? summary.openShiftIds : []}
       highlightEmployees={focusFilter === 'overtime' ? summary.overtime.map((o) => o.employeeId) : []}
-      onShiftClick={(shiftId) => setDialog({ kind: 'shift', shiftId })}
+      onShiftClick={showShift}
       onMarkAbsent={(employeeId) => setDialog({ kind: 'absence', employeeId })}
     />
   )

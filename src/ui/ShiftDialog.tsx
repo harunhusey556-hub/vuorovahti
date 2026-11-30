@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Dispatch } from '../app/useSchedule'
 import { REGION_NAMES } from '../domain/regions'
-import { getShift, getSite, shiftRange } from '../domain/schedule'
+import { getShift, getSite, shiftEnd, shiftRange } from '../domain/schedule'
 import { formatDayMonth, formatRange, parseTime, toInputTime, weekdayLong } from '../domain/time'
 import type { ScheduleData } from '../domain/types'
 import { hasErrors, validateShift } from '../domain/validation'
@@ -18,6 +18,9 @@ interface Props {
 
 export function ShiftDialog({ data, shiftId, dispatch, onClose }: Props) {
   const shift = getShift(data, shiftId)
+  const present = data.employees.filter(
+    (e) => !data.absences.some((a) => a.employeeId === e.id && a.date === shift.date && a.fromMin < shiftEnd(shift)),
+  )
   const site = getSite(data, shift.siteId)
   const [employeeId, setEmployeeId] = useState(shift.employeeId ?? '')
   const [time, setTime] = useState(toInputTime(shift.start))
@@ -96,7 +99,7 @@ export function ShiftDialog({ data, shiftId, dispatch, onClose }: Props) {
       {editable && (
         <fieldset className="form">
           <legend>Siirrä vuoro</legend>
-          <EmployeeSelect employees={data.employees} value={employeeId} onChange={setEmployeeId} />
+          <EmployeeSelect employees={present} value={employeeId} onChange={setEmployeeId} />
           <StartTimeInput value={time} onChange={setTime} />
           {changed && <DraftCheck issues={previewIssues} validTime={start !== null} />}
         </fieldset>

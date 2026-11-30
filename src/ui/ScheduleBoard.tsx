@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { exceedsContract, getSite, shiftRange, shiftsOn, weeklyHours } from '../domain/schedule'
+import { exceedsContract, getSite, shiftEnd, shiftRange, shiftsOn, weeklyHours } from '../domain/schedule'
 import { formatHours, formatTime } from '../domain/time'
 import type { Employee, ScheduleData, Shift } from '../domain/types'
 import { hasErrors, validateShift } from '../domain/validation'
@@ -8,7 +8,7 @@ import { firstName, shortSiteName } from './format'
 const DAY_START = 5 * 60
 const DAY_END = 21 * 60
 const SPAN = DAY_END - DAY_START
-const HOURS = Array.from({ length: SPAN / 60 }, (_, i) => DAY_START / 60 + i)
+const HOURS = Array.from({ length: SPAN / 60 + 1 }, (_, i) => DAY_START / 60 + i)
 
 interface Props {
   data: ScheduleData
@@ -25,7 +25,8 @@ const pct = (min: number) => `${(min / SPAN) * 100}%`
 
 export function ScheduleBoard({ data, date, isPast, compact, highlight, highlightEmployees, onShiftClick, onMarkAbsent }: Props) {
   const dayShifts = shiftsOn(data, date)
-  const open = dayShifts.filter((s) => s.employeeId === null)
+  const rowOf = (s: Shift) => s.employeeId ?? s.openedFrom ?? null
+  const open = dayShifts.filter((s) => rowOf(s) === null)
   const block = (s: Shift) => <ShiftBlock key={s.id} data={data} shift={s} highlighted={highlight.includes(s.id)} onClick={onShiftClick} />
 
   return (
@@ -62,7 +63,7 @@ export function ScheduleBoard({ data, date, isPast, compact, highlight, highligh
             highlighted={highlightEmployees.includes(e.id)}
             onMarkAbsent={onMarkAbsent}
           >
-            {dayShifts.filter((s) => s.employeeId === e.id).map(block)}
+            {dayShifts.filter((s) => rowOf(s) === e.id).map(block)}
           </EmployeeRow>
         ))}
       </div>
@@ -133,17 +134,26 @@ function ShiftBlock({ data, shift, highlighted, onClick }: ShiftBlockProps) {
   const kind = shift.employeeId === null ? 'open' : shift.status === 'done' ? 'done' : 'planned'
   const range = shiftRange(shift)
   const start = Math.max(shift.start, DAY_START)
-  const style: CSSProperties = { left: pct(start - DAY_START), width: pct(Math.min(shift.start + shift.durationMin, DAY_END) - start) }
+  const end = Math.min(shiftEnd(shift), DAY_END)
+  const style: CSSProperties = { left: pct(start - DAY_START), width: pct(end - start) }
   return (
-    <button
-      type="button"
-      className={`blk blk-${kind}${error ? ' has-error' : ''}${warn ? ' has-warning' : ''}${highlighted ? ' is-highlighted' : ''}${shift.customerNotice ? ' is-notified' : ''}`}
-      style={style}
-      onClick={() => onClick(shift.id)}
-      title={`${site.name} ${range}${shift.customerNotice ? ', asiakkaalle ilmoitettava' : ''}`}
-      aria-label={`${site.name} ${range}${kind === 'done' ? ', valmis' : ''}${kind === 'open' ? ', avoin' : ''}${error ? ', ristiriita' : ''}${warn ? ', varoitus' : ''}`}
-    >
-      {shortSiteName(site.name)}
-    </button>
+    <>
+      <button
+        type="button"
+        className={`blk blk-${kind}${error ? ' has-error' : ''}${warn ? ' has-warning' : ''}${highlighted ? ' is-highlighted' : ''}${shift.customerNotice ? ' is-notified' : ''}`}
+        style={style}
+        onClick={() => onClick(shift.id)}
+        title={`${site.name} ${range}${shift.customerNotice ? ', asiakkaalle ilmoitettava' : ''}`}
+        aria-label={`${site.name} ${range}${kind === 'done' ? ', valmis' : ''}${kind === 'open' ? ', avoin' : ''}${error ? ', ristiriita' : ''}${warn ? ', varoitus' : ''}`}
+      >
+        {shortSiteName(site.name)}
+      </button>
+      <span className="blk-time" style={{ left: style.left }} aria-hidden="true">
+        {formatTime(shift.start)}
+      </span>
+      <span className="blk-time is-end" style={{ right: pct(DAY_END - end) }} aria-hidden="true">
+        {formatTime(shiftEnd(shift))}
+      </span>
+    </>
   )
 }

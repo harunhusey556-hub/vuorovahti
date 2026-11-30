@@ -70,6 +70,7 @@ function replaceShift(data: ScheduleData, shift: Shift): ScheduleData {
 function reassigned(shift: Shift, employeeId: string | null, start: number): Shift {
   const next = { ...shift, employeeId, start }
   delete next.openReason
+  delete next.openedFrom
   delete next.customerNotice
   return next
 }
@@ -147,7 +148,7 @@ export function applyCommand(state: AppState, command: Command, ctx: CommandCont
         ...data.absences.filter((a) => !(a.employeeId === employeeId && a.date === date)),
         { id: `ab-${state.log.length + 1}`, employeeId, date, fromMin, reason },
       ]
-      const shifts = data.shifts.map((s) => (opened.has(s.id) ? { ...s, employeeId: null, openReason } : s))
+      const shifts = data.shifts.map((s) => (opened.has(s.id) ? { ...s, employeeId: null, openReason, openedFrom: employeeId } : s))
       const summary = opened.size === 0 ? 'ei avautuvia vuoroja' : `${opened.size} vuoroa avautui`
       return commit(
         state,

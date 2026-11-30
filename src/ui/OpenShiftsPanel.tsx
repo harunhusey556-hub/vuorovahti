@@ -23,7 +23,7 @@ export function OpenShiftsPanel({ data, date, dispatch }: { data: ScheduleData; 
   return (
     <ol className="queue" aria-label="Avoimet vuorot – kiireellisin ensin">
       {openShiftsByUrgency(data, date).map((shift) => (
-        <li key={shift.id}>
+        <li key={shift.id} id={`paatos-${shift.id}`}>
           <OpenShift data={data} shift={shift} dispatch={dispatch} />
         </li>
       ))}

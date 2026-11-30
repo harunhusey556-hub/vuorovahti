@@ -14,7 +14,7 @@ describe('poissaolo', () => {
     const state = mikkoSick()
     const open = openShiftsByUrgency(state.data, MONDAY)
     expect(open).toHaveLength(3)
-    expect(open.every((s) => s.openReason === 'Mikko Moppinen sairas')).toBe(true)
+    expect(open.every((s) => s.openReason === 'Mikko Moppinen sairas' && s.openedFrom === 'e1')).toBe(true)
     expect(state.log.at(-1)).toMatchObject({ actor: 'Testaaja', at: '2026-11-23T06:40:00.000Z' })
     expect(state.log.at(-1)?.message).toMatch(/Mikko Moppinen sairas .* 3 vuoroa avautui/)
   })
@@ -70,6 +70,7 @@ describe('sijainen ja kumoa', () => {
     const assigned = mustRun(sick, { type: 'assignSubstitute', shiftId: school.id, employeeId: 'e5' })
     expect(getShift(assigned.data, school.id).employeeId).toBe('e5')
     expect(getShift(assigned.data, school.id)).not.toHaveProperty('openReason')
+    expect(getShift(assigned.data, school.id)).not.toHaveProperty('openedFrom')
     expect(assigned.log.at(-1)?.message).toMatch(/^Sijainen: Aino Ämpärinen → Mäntymäen koulu/)
 
     const back1 = mustRun(assigned, { type: 'undo' })

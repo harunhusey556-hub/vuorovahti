@@ -653,7 +653,8 @@ h1 {
 .track {
   position: relative;
   align-self: stretch;
-  min-height: 40px;
+  min-height: 56px;
+  container-type: inline-size;
   border-left: 1px solid var(--grid);
   background: repeating-linear-gradient(90deg, transparent 0 calc(6.25% - 1px), var(--grid) calc(6.25% - 1px) 6.25%);
 }
@@ -677,6 +678,29 @@ h1 {
   white-space: nowrap;
   text-overflow: clip;
   text-align: left;
+}
+
+.blk-time {
+  position: absolute;
+  top: 3px;
+  margin-left: 2px;
+  color: var(--muted);
+  font-size: 9.5px;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.blk-time.is-end {
+  top: auto;
+  bottom: 3px;
+  margin: 0;
+}
+
+@container (max-width: 300px) {
+  .blk-time.is-end {
+    display: none;
+  }
 }
 
 .blk:hover {
@@ -730,10 +754,6 @@ h1 {
   position: absolute;
   top: 0;
   transform: translateX(-50%);
-}
-
-.axis span:first-child {
-  transform: none;
 }
 
 @container (max-width: 300px) {
@@ -1240,10 +1260,6 @@ h1 {
 
   .absent-btn {
     margin: 0 0 0 auto;
-  }
-
-  .track {
-    min-height: 32px;
   }
 
   .axis,

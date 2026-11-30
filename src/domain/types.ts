@@ -34,6 +34,7 @@ export interface Shift {
   durationMin: number
   status: 'planned' | 'done'
   openReason?: string
+  openedFrom?: string
   customerNotice?: { message: string }
   splitFrom?: string
 }
