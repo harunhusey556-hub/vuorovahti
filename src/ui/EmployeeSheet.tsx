@@ -26,7 +26,7 @@ export function EmployeeSheet({ data, employeeId, date, onClose }: { data: Sched
         <dt>Avaimet</dt>
         <dd>{employee.keys.join(', ')}</dd>
         <dt>
-          {weekdayLong(date)} {formatDayMonth(date)}
+          {capitalize(weekdayLong(date))} {formatDayMonth(date)}
         </dt>
         <dd>
           {absence && <p className="red">{capitalize(absenceLabel(absence))}</p>}
