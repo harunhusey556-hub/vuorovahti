@@ -325,6 +325,24 @@ button {
   font-size: 12px;
 }
 
+.demo-clock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.demo-clock select {
+  min-height: 30px;
+  padding: 0 6px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
 .main {
   min-width: 0;
   min-height: 100vh;

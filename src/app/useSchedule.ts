@@ -4,6 +4,7 @@ import { SUPERVISOR_NAME } from '../domain/customerMessage'
 import { createInitialState } from '../domain/seed'
 import type { AppState } from '../domain/types'
 import { loadState, saveState } from './storage'
+import { demoNow } from './demoClock'
 
 export type Dispatch = (command: Command) => CommandResult
 
@@ -29,7 +30,7 @@ export function useSchedule(weekStart: string, today: string) {
 
   const dispatch: Dispatch = useCallback(
     (command) => {
-      const ctx = { now: new Date().toISOString(), today, actor: `${SUPERVISOR_NAME} (työnjohtaja)` }
+      const ctx = { now: demoNow().toISOString(), today, actor: `${SUPERVISOR_NAME} (työnjohtaja)` }
       const result = applyCommand(latest.current, command, ctx)
       if (result.ok) update(result.state)
       // Varoitusten vahvistuspyyntö näytetään dialogissa, ei ilmoituksena.

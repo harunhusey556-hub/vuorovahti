@@ -135,4 +135,14 @@ describe('poikkeustyönkulku (UI)', () => {
     expect(within(sheet).getByText('SK-11, MK-4')).toBeInTheDocument()
     expect(within(sheet).getByText('18.00–19.30 Päiväkoti Satakieli')).toBeInTheDocument()
   })
+
+  it('demon kellon voi siirtää, ja nyt-viiva seuraa sitä', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const clock = screen.getByRole('combobox', { name: 'Demon kello' })
+    expect(screen.getByText('Nyt 6.40')).toBeInTheDocument()
+    await user.selectOptions(clock, '14.00')
+    expect(screen.getByText('Nyt 14.00')).toBeInTheDocument()
+    await user.selectOptions(clock, '6.40')
+  })
 })

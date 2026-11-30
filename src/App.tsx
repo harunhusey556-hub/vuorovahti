@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import { DEMO_START_MIN, demoNow, setDemoTime } from './app/demoClock'
 import { useSchedule } from './app/useSchedule'
 import { absenceLabel, getEmployee, openShiftsByUrgency, shiftsOn } from './domain/schedule'
 import { summarizeDay } from './domain/summary'
-import { formatDayMonth, plural, toIsoDate, weekStartOf, weekdayLong } from './domain/time'
+import { formatDayMonth, formatTime, plural, toIsoDate, weekStartOf, weekdayLong } from './domain/time'
 import { AbsenceDialog } from './ui/AbsenceDialog'
 import { DayTabs } from './ui/DayTabs'
 import { EmployeeSheet } from './ui/EmployeeSheet'
@@ -24,6 +25,7 @@ type DialogState =
   | null
 
 const DEMO_EMPLOYEE = 'e1'
+const CLOCK_OPTIONS = [DEMO_START_MIN, ...Array.from({ length: 16 }, (_, i) => (5 + i) * 60)].sort((a, b) => a - b)
 
 function useMediaQuery(query: string) {
   const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
@@ -37,12 +39,18 @@ function useMediaQuery(query: string) {
 }
 
 function useMinuteClock() {
-  const [now, setNow] = useState(() => new Date())
+  const [now, setNow] = useState(demoNow)
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 60_000)
+    const timer = window.setInterval(() => setNow(demoNow()), 60_000)
     return () => window.clearInterval(timer)
   }, [])
-  return now
+  const [startMin, setStartMin] = useState(DEMO_START_MIN)
+  const setStart = (min: number) => {
+    setDemoTime(min)
+    setStartMin(min)
+    setNow(demoNow())
+  }
+  return { now, startMin, setStart }
 }
 
 export default function App() {
@@ -52,7 +60,7 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState(today)
   const [dialog, setDialog] = useState<DialogState>(null)
   const [focusFilter, setFocusFilter] = useState<Filter | null>(null)
-  const clock = useMinuteClock()
+  const { now: clock, startMin, setStart } = useMinuteClock()
   const wide = useMediaQuery('(min-width: 1181px)')
   const data = state.data
   const nowMin = selectedDate === today ? clock.getHours() * 60 + clock.getMinutes() : undefined
@@ -142,6 +150,16 @@ export default function App() {
             Työnjohtaja
             <br />
             Kuvitteellinen demodata, tila tallentuu vain tähän selaimeen.
+            <label className="demo-clock">
+              Demon kello
+              <select value={startMin} onChange={(e) => setStart(Number(e.target.value))}>
+                {CLOCK_OPTIONS.map((min) => (
+                  <option key={min} value={min}>
+                    {formatTime(min)}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button type="button" className="link" onClick={confirmReset}>
               Palauta esimerkkidata
             </button>

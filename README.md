@@ -8,7 +8,7 @@ Lähdekoodi: https://github.com/harunhusey556-hub/vuorovahti
 
 ## Mitä se tekee
 
-Lähtötilanne on tuttu aamu: siivooja ilmoittaa klo 6.40 sairastuneensa, ja työnjohtajan pitää keksiä, kuka hoitaa hänen kohteensa. Sijaisella pitää olla oikea pätevyys ja avain, hänen pitää ehtiä paikalle edellisestä kohteesta, eivätkä viikkotunnit saisi ylittyä.
+Lähtötilanne on tuttu aamu: siivooja ilmoittaa klo 6.40 sairastuneensa, ja työnjohtajan pitää keksiä, kuka hoitaa hänen kohteensa. Sijaisella pitää olla oikea pätevyys ja avain, hänen pitää ehtiä paikalle edellisestä kohteesta, eivätkä viikkotunnit saisi ylittyä. Demon kello lähtee klo 6.40:stä, joten tilanne on sama vuorokaudenajasta riippumatta. Kelloa voi siirtää sivupalkin alareunasta.
 
 Näkymässä on päivän vuorot aikajanalla työntekijöittäin. Kun jonkun merkitsee poissaolevaksi, hänen vuoronsa siirtyvät avoimiksi kiireellisyysjärjestyksessä, ja jokaiselle ehdotetaan sijaista perusteluineen. Jos poissaolo alkaa kesken vuoron, avautuu vain loppuosa. Jos kukaan ei sovi suoraan, vuoron voi siirtää myöhemmäksi asiakkaan aikaikkunan sisällä, jakaa kahdelle tai merkitä asiakkaalle ilmoitettavaksi, jolloin syntyy valmis viestipohja. Poissaolon voi perua, jolloin vielä avoimet vuorot palaavat tekijälleen. Vuoroja voi myös luoda, siirtää toiselle tekijälle, ajalle tai päivälle ja merkitä valmiiksi. Työntekijän nimestä näkee hänen pätevyytensä, avaimensa ja tuntinsa. Jokainen muutos menee lokiin ja on kumottavissa.
 
@@ -34,7 +34,7 @@ Logiikka on puhtaina funktioina kansiossa `src/domain/`. Kaikki säännöt ovat 
 
 Sijaisten pisteytys (`substitutes.ts`) on tarkoituksella yksinkertainen: lähtöpisteet 70, plussaa jäljellä olevista sopimustunneista ja samasta kotialueesta, miinusta matka-ajasta ja ylityöstä.
 
-Testejä on 55: yksikkötestit säännöille, pisteytykselle, varavaihtoehdoille, osittaiselle poissaololle ja sen perumiselle, kumoamiselle ja tallennukselle sekä viisi Testing Library -testiä, jotka käyvät sairastumisen, jaon ja perumisen läpi käyttöliittymän kautta ja varmistavat, että Tab pysyy dialogin sisällä. Lisäksi axe-core tarkistaa näkymien saavutettavuuden rakenteen. Testit varmistavat myös, että esimerkkidata on ristiriidaton ja demopolku toimii viikon jokaisena päivänä.
+Testejä on 56: yksikkötestit säännöille, pisteytykselle, varavaihtoehdoille, osittaiselle poissaololle ja sen perumiselle, kumoamiselle ja tallennukselle sekä kuusi Testing Library -testiä, jotka käyvät sairastumisen, jaon ja perumisen läpi käyttöliittymän kautta ja varmistavat, että Tab pysyy dialogin sisällä ja demon kelloa voi siirtää. Lisäksi axe-core tarkistaa näkymien saavutettavuuden rakenteen. Testit varmistavat myös, että esimerkkidata on ristiriidaton ja demopolku toimii viikon jokaisena päivänä.
 
 ## Rajaukset
 
