@@ -107,4 +107,32 @@ describe('poikkeustyönkulku (UI)', () => {
     const options = within(screen.getByRole('dialog')).getAllByRole('option').map((o) => o.textContent)
     expect(options).not.toContain('Mikko Moppinen')
   })
+
+  it('kokeiluvihje avaa dialogin, Tab pysyy dialogissa ja poissaolon voi perua', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Merkitse Mikko sairaaksi' }))
+    const dialog = screen.getByRole('dialog', { name: 'Merkitse poissa: Mikko Moppinen' })
+    for (let i = 0; i < 10; i++) {
+      await user.tab()
+      expect(dialog).toContainElement(document.activeElement as HTMLElement)
+    }
+    await user.click(within(dialog).getByRole('button', { name: 'Merkitse poissa ja avaa vuorot' }))
+    expect(screen.queryByRole('button', { name: 'Merkitse Mikko sairaaksi' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Peru poissaolo: Mikko Moppinen' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Kaikki vuorot hoidossa' })).toBeInTheDocument()
+    const log = screen.getByRole('list', { name: 'Tapahtumat uusin ensin' })
+    expect(within(log).getAllByRole('listitem')[0]).toHaveTextContent(/Poissaolo peruttu: Mikko Moppinen .* 3 vuoroa palautettiin/)
+  })
+
+  it('työntekijän nimestä aukeavat pätevyydet, avaimet ja päivän vuorot', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Aino Ämpärinen' }))
+    const sheet = screen.getByRole('dialog', { name: 'Aino Ämpärinen' })
+    expect(within(sheet).getByText('lattianhoito')).toBeInTheDocument()
+    expect(within(sheet).getByText('SK-11, MK-4')).toBeInTheDocument()
+    expect(within(sheet).getByText('18.00–19.30 Päiväkoti Satakieli')).toBeInTheDocument()
+  })
 })

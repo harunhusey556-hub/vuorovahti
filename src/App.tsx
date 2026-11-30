@@ -99,7 +99,7 @@ export default function App() {
   return (
     <>
       <div className="app">
-        <aside className="rail">
+        <aside className="rail" aria-label="Päivät ja toiminnot">
           <div className="brand">
             <b>Vuorovahti</b>
             <span>Siivouspalvelu Kuusilahti</span>
@@ -165,7 +165,7 @@ export default function App() {
           {open.length > 0 ? <OpenShiftsPanel data={data} date={selectedDate} nowMin={nowMin} dispatch={dispatch} /> : board}
         </main>
 
-        <aside className="side">
+        <aside className="side" aria-label="Aikataulu ja tapahtumaloki">
           {open.length > 0 && board}
           <EventLog log={state.log} undoLabel={undoLabel} onUndo={undo} />
         </aside>

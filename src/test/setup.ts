@@ -9,6 +9,7 @@ afterEach(() => {
 
 // jsdom ei toteuta näitä selainrajapintoja.
 Element.prototype.scrollIntoView = () => {}
+HTMLCanvasElement.prototype.getContext = () => null
 globalThis.ResizeObserver = class {
   observe() {}
   unobserve() {}
