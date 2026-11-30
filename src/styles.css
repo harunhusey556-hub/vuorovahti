@@ -771,6 +771,78 @@ main > .log {
   font-weight: 400;
 }
 
+.blk.is-draggable {
+  cursor: grab;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.blk.is-dragging {
+  opacity: 0.35;
+}
+
+.blk-ghost {
+  z-index: 3;
+  justify-content: center;
+  border: 2px dashed var(--accent);
+  background: var(--soft);
+  color: var(--accent);
+  pointer-events: none;
+}
+
+.blk-ghost.is-warn {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.blk-ghost.is-error {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.on-touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .on-mouse {
+    display: none;
+  }
+
+  .on-touch {
+    display: inline;
+  }
+}
+
+.drag-status {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  max-width: min(520px, calc(100vw - 32px));
+  margin: 0;
+  padding: 10px 14px;
+  transform: translateX(-50%);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.drag-status.is-warn {
+  border-left-color: #e0a640;
+}
+
+.drag-status.is-error {
+  border-left-color: #e5675b;
+}
+
 .blk:hover {
   z-index: 1;
   outline: 1px solid var(--accent);
@@ -1359,7 +1431,8 @@ main > .log {
     background: var(--surface);
   }
 
-  .toast-region {
+  .toast-region,
+  .drag-status {
     bottom: 64px;
   }
 

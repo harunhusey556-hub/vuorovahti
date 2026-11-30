@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { DEMO_START_MIN, demoNow, setDemoTime } from './app/demoClock'
 import { useSchedule } from './app/useSchedule'
-import { absenceLabel, getEmployee, openShiftsByUrgency, shiftsOn } from './domain/schedule'
+import { absenceLabel, getEmployee, getShift, openShiftsByUrgency, shiftsOn } from './domain/schedule'
 import { summarizeDay } from './domain/summary'
 import { formatDayMonth, formatTime, plural, toIsoDate, weekStartOf, weekdayLong } from './domain/time'
 import { AbsenceDialog } from './ui/AbsenceDialog'
@@ -16,6 +16,7 @@ import { ScheduleBoard } from './ui/ScheduleBoard'
 import { ShiftDialog } from './ui/ShiftDialog'
 import { SummaryBar, type Filter } from './ui/SummaryBar'
 import { Toast } from './ui/Toast'
+import type { DragTarget } from './ui/useShiftDrag'
 
 type DialogState =
   | { kind: 'shift'; shiftId: string }
@@ -85,6 +86,25 @@ export default function App() {
     if (last && dispatch({ type: 'undo' }).ok) setSelectedDate(last.date)
   }
 
+  // Veto hyväksyy varoitukset: ne näkyivät jo vedon aikana, ja siirron voi kumota.
+  const moveShift = ({ shiftId, employeeId, start }: DragTarget) => {
+    const shift = getShift(data, shiftId)
+    if (shift.employeeId === null) dispatch({ type: 'assignSubstitute', shiftId, employeeId, start, acceptWarnings: true })
+    else dispatch({ type: 'moveShift', shiftId, employeeId, date: shift.date, start, acceptWarnings: true })
+  }
+
+  const undoShortcut = useEffectEvent((e: KeyboardEvent) => {
+    const typing = e.target instanceof HTMLElement && e.target.closest('input, textarea, select')
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !typing && !dialog) {
+      e.preventDefault()
+      undo()
+    }
+  })
+  useEffect(() => {
+    document.addEventListener('keydown', undoShortcut)
+    return () => document.removeEventListener('keydown', undoShortcut)
+  }, [])
+
   const confirmReset = () => {
     if (window.confirm('Palautetaanko esimerkkidata? Kaikki muutokset ja loki poistetaan.')) {
       reset()
@@ -107,6 +127,7 @@ export default function App() {
       highlight={focusFilter === 'risk' ? summary.atRiskShiftIds : focusFilter === 'open' ? summary.openShiftIds : []}
       highlightEmployees={focusFilter === 'overtime' ? summary.overtime.map((o) => o.employeeId) : []}
       onShiftClick={showShift}
+      onMoveShift={moveShift}
       onEmployeeClick={(employeeId) => setDialog({ kind: 'employee', employeeId })}
       onMarkAbsent={(employeeId) => setDialog({ kind: 'absence', employeeId })}
       onClearAbsence={(employeeId) => dispatch({ type: 'clearAbsence', employeeId, date: selectedDate })}

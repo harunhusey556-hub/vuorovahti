@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { absenceLabel, exceedsContract, getSite, shiftRange, shiftsOn, weeklyHours } from '../domain/schedule'
-import { formatHours, formatTime } from '../domain/time'
+import { absenceLabel, exceedsContract, getEmployee, getShift, getSite, shiftRange, shiftsOn, weeklyHours } from '../domain/schedule'
+import { formatHours, formatRange, formatTime } from '../domain/time'
 import type { Employee, ScheduleData, Shift } from '../domain/types'
 import { hasErrors, validateShift } from '../domain/validation'
 import { capitalize } from './format'
+import { useShiftDrag, type DragTarget } from './useShiftDrag'
 
 interface Props {
   data: ScheduleData
@@ -13,6 +14,7 @@ interface Props {
   highlight: string[]
   highlightEmployees: string[]
   onShiftClick: (shiftId: string) => void
+  onMoveShift: (target: DragTarget) => void
   onEmployeeClick: (employeeId: string) => void
   onMarkAbsent: (employeeId: string) => void
   onClearAbsence: (employeeId: string) => void
@@ -42,7 +44,7 @@ function useWidth() {
   return [ref, width] as const
 }
 
-export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highlightEmployees, onShiftClick, ...actions }: Props) {
+export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highlightEmployees, onShiftClick, onMoveShift, ...actions }: Props) {
   const [axisRef, trackWidth] = useWidth()
   // Asiakkaiden aikaikkunat rajaavat vuorot, joten akseli kattaa kaikki vuorot.
   const dayStart = Math.floor(Math.min(...data.sites.map((s) => s.window.start)) / 60) * 60
@@ -55,6 +57,20 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highligh
   const open = dayShifts.filter((s) => rowOf(s) === null)
   const showNow = nowMin !== undefined && nowMin > dayStart && nowMin < dayEnd
   const nowLine = showNow && <i className="now" style={{ left: pct(nowMin - dayStart) }} />
+  const { target, handlers } = useShiftDrag({ dayStart, span, onDrop: onMoveShift })
+  const dragged = target && getShift(data, target.shiftId)
+  const draft = dragged && { ...dragged, employeeId: target.employeeId, start: target.start }
+  const draftIssues = draft ? validateShift(data, draft) : []
+  const draftState = hasErrors(draftIssues) ? 'error' : draftIssues.length > 0 ? 'warn' : 'ok'
+  const ghost = draft && (
+    <div
+      className={`blk blk-ghost is-${draftState}`}
+      style={{ left: pct(draft.start - dayStart), width: pct(draft.durationMin) }}
+      aria-hidden="true"
+    >
+      {[shiftRange(draft), formatTime(draft.start)].find((t) => fits(t, (trackWidth * draft.durationMin) / span, 5.6))}
+    </div>
+  )
 
   const block = (s: Shift) => (
     <ShiftBlock
@@ -65,6 +81,8 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highligh
       width={pct(s.durationMin)}
       px={(trackWidth * s.durationMin) / span}
       highlighted={highlight.includes(s.id)}
+      dragging={target?.shiftId === s.id}
+      drag={canEdit && s.status !== 'done' ? handlers(s) : undefined}
       onClick={onShiftClick}
     />
   )
@@ -77,7 +95,16 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highligh
     >
       <div className="side-head">
         <h2 id="board-title">Päivän vuorot</h2>
-        <span className="muted small">{dayShifts.length} vuoroa</span>
+        <span className="muted small">
+          {dayShifts.length} vuoroa
+          {canEdit && (
+            <>
+              {' · '}
+              <span className="on-mouse">siirrä vetämällä</span>
+              <span className="on-touch">siirrä pitkällä painalluksella</span>
+            </>
+          )}
+        </span>
       </div>
       <div className="axis" aria-hidden="true" ref={axisRef}>
         {hours.map((h) => (
@@ -108,6 +135,7 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highligh
           <EmployeeRow key={e.id} data={data} employee={e} date={date} canEdit={canEdit} highlighted={highlightEmployees.includes(e.id)} {...actions}>
             {nowLine}
             {dayShifts.filter((s) => rowOf(s) === e.id).map(block)}
+            {target?.employeeId === e.id && ghost}
           </EmployeeRow>
         ))}
       </div>
@@ -118,6 +146,14 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highligh
         <span><i className="k-warn" />Varoitus</span>
         <span><i className="k-error" />Ristiriita</span>
       </div>
+      {draft && (
+        <p className={`drag-status is-${draftState}`} role="status">
+          <b>
+            {getEmployee(data, draft.employeeId).name} {formatRange(draft.start, draft.start + draft.durationMin)}
+          </b>
+          {draftIssues[0]?.message ?? 'Sopii'}
+        </p>
+      )}
     </section>
   )
 }
@@ -137,7 +173,12 @@ function EmployeeRow({ data, employee, date, canEdit, highlighted, onEmployeeCli
   const absence = data.absences.find((a) => a.employeeId === employee.id && a.date === date)
 
   return (
-    <div className={`row${highlighted ? ' is-highlighted' : ''}${absence ? ' is-absent' : ''}`} role="listitem" aria-label={employee.name}>
+    <div
+      className={`row${highlighted ? ' is-highlighted' : ''}${absence ? ' is-absent' : ''}`}
+      role="listitem"
+      aria-label={employee.name}
+      data-row={employee.id}
+    >
       <div className="who">
         <button type="button" className="who-name" onClick={() => onEmployeeClick(employee.id)} title="Näytä tiedot">
           {employee.name}
@@ -172,10 +213,12 @@ interface ShiftBlockProps {
   width: string
   px: number
   highlighted: boolean
+  dragging: boolean
+  drag: ReturnType<ReturnType<typeof useShiftDrag>['handlers']> | undefined
   onClick: (id: string) => void
 }
 
-function ShiftBlock({ data, shift, left, width, px, highlighted, onClick }: ShiftBlockProps) {
+function ShiftBlock({ data, shift, left, width, px, highlighted, dragging, drag, onClick }: ShiftBlockProps) {
   const site = getSite(data, shift.siteId)
   const issues = shift.status === 'done' ? [] : validateShift(data, shift)
   const error = hasErrors(issues)
@@ -195,8 +238,9 @@ function ShiftBlock({ data, shift, left, width, px, highlighted, onClick }: Shif
   return (
     <button
       type="button"
-      className={`blk blk-${kind}${error ? ' has-error' : ''}${warn ? ' has-warning' : ''}${highlighted ? ' is-highlighted' : ''}${shift.customerNotice ? ' is-notified' : ''}`}
+      className={`blk blk-${kind}${error ? ' has-error' : ''}${warn ? ' has-warning' : ''}${highlighted ? ' is-highlighted' : ''}${shift.customerNotice ? ' is-notified' : ''}${drag ? ' is-draggable' : ''}${dragging ? ' is-dragging' : ''}`}
       style={{ left, width }}
+      {...drag}
       onClick={() => onClick(shift.id)}
       title={label}
       aria-label={label}

@@ -65,7 +65,8 @@ function reject(state: AppState, message: string, issues: Issue[] = []): Command
 }
 
 function gate(state: AppState, issues: Issue[], acceptWarnings?: boolean): CommandResult | null {
-  if (hasErrors(issues)) return reject(state, 'Muutosta ei voi tehdä – korjaa estävät ongelmat.', issues)
+  const error = issues.find((i) => i.severity === 'error')
+  if (error) return reject(state, `Muutosta ei voi tehdä. ${error.message}`, issues)
   if (issues.length > 0 && !acceptWarnings) return reject(state, 'Muutos aiheuttaa varoituksia. Vahvista, jos haluat jatkaa.', issues)
   return null
 }
