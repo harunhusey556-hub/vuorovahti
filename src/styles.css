@@ -627,7 +627,6 @@ h1 {
 /* Aikataulu */
 
 .rows {
-  position: relative;
   border-top: 1px solid var(--line);
 }
 
@@ -635,7 +634,6 @@ h1 {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: calc(var(--who) + (100% - var(--who)) * var(--at));
   width: 2px;
   margin-left: -1px;
   background: var(--accent);

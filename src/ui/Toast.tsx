@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import type { Notice } from '../app/useSchedule'
 
-// Puhelimella kumoa-palkki näyttää jo saman tekstin, joten sama ilmoitus piilotetaan siellä (repeats).
+// repeats: kumoa-palkki näyttää jo saman tekstin, joten puhelimella ilmoitusta ei toisteta.
 export function Toast({ notice, repeats, onClose }: { notice: Notice | null; repeats: boolean; onClose: () => void }) {
   useEffect(() => {
     if (!notice) return

@@ -44,7 +44,9 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, compact, highlight,
   const dayShifts = shiftsOn(data, date)
   const rowOf = (s: Shift) => s.employeeId ?? s.openedFrom ?? null
   const open = dayShifts.filter((s) => rowOf(s) === null)
-  const showNow = nowMin !== undefined && nowMin > dayStart && nowMin < dayEnd
+  const nowLine = nowMin !== undefined && nowMin > dayStart && nowMin < dayEnd && (
+    <i className="now" style={{ left: pct(nowMin - dayStart) }} title={`Nyt ${formatTime(nowMin)}`} />
+  )
 
   // Kun vuoro jatkuu suoraan toisena lohkona samalla rivillä, yhteistä kellonaikaa ei toisteta.
   const adjoins = (s: Shift, at: number, edge: (o: Shift) => number) =>
@@ -83,18 +85,21 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, compact, highlight,
         ))}
       </div>
       <div className="rows" role="list" aria-label="Vuorot työntekijöittäin">
-        {showNow && <div className="now" style={{ '--at': (nowMin - dayStart) / span } as CSSProperties} title={`Nyt ${formatTime(nowMin)}`} />}
         {open.length > 0 && (
           <div className="row is-open" role="listitem" aria-label="Avoimet vuorot">
             <div className="who">
               Avoimet
               <small>{open.length} ilman tekijää</small>
             </div>
-            <div className="track">{open.map(block)}</div>
+            <div className="track">
+              {nowLine}
+              {open.map(block)}
+            </div>
           </div>
         )}
         {data.employees.map((e) => (
           <EmployeeRow key={e.id} data={data} employee={e} date={date} canEdit={canEdit} compact={compact} highlighted={highlightEmployees.includes(e.id)} {...actions}>
+            {nowLine}
             {dayShifts.filter((s) => rowOf(s) === e.id).map(block)}
           </EmployeeRow>
         ))}
