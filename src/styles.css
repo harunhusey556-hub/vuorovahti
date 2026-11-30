@@ -1236,6 +1236,10 @@ h1 {
     bottom: 64px;
   }
 
+  body:has(.undo-bar) .toast-success {
+    display: none;
+  }
+
   .modal-backdrop {
     padding: 0;
     place-items: end stretch;

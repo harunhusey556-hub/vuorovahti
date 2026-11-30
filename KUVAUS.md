@@ -4,7 +4,7 @@ Siivooja ilmoittaa aamulla sairastuneensa, ja työnjohtajan pitää löytää h�
 
 Vuorovahti on selaimessa toimiva päivänäkymä. Poissaolevaksi merkityn vuorot siirtyvät avoimiksi kiireellisin ensin, ja jokaiselle ehdotetaan perusteltu sijainen, jonka voi hyväksyä yhdellä klikkauksella. Jos kukaan ei sovi, vuoron voi siirtää myöhemmäksi asiakkaan aikaikkunan sisällä, jakaa kahdelle tai merkitä asiakkaalle ilmoitettavaksi. Muutokset tarkistetaan samoilla säännöillä, kirjataan lokiin ja voidaan kumota.
 
-Tein sen Vitellä, Reactilla ja TypeScriptillä ilman backendiä. Logiikka on puhtaina funktioina erillään käyttöliittymästä, ja 34 testiä kattaa säännöt, pisteytyksen ja koko poikkeustyönkulun. Kirjautuminen, oikeat matka-ajat ja raahaus aikajanalla puuttuvat.
+Tein sen Vitellä, Reactilla ja TypeScriptillä ilman backendiä. Logiikka on puhtaina funktioina erillään käyttöliittymästä, ja 35 testiä kattaa säännöt, pisteytyksen ja koko poikkeustyönkulun. Kirjautuminen, oikeat matka-ajat ja raahaus aikajanalla puuttuvat.
 
 Demo: https://harunhusey556-hub.github.io/vuorovahti/
 
