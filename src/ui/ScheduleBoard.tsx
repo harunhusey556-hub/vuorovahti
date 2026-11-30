@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { absenceLabel, exceedsContract, getSite, shiftEnd, shiftRange, shiftsOn, weeklyHours } from '../domain/schedule'
+import { absenceLabel, exceedsContract, getSite, shiftRange, shiftsOn, weeklyHours } from '../domain/schedule'
 import { formatHours, formatTime } from '../domain/time'
 import type { Employee, ScheduleData, Shift } from '../domain/types'
 import { hasErrors, validateShift } from '../domain/validation'
@@ -18,8 +18,9 @@ interface Props {
   onClearAbsence: (employeeId: string) => void
 }
 
-// Arvio lohkoon mahtuvasta tekstistä: Inter 12 px lihavoituna vie noin 6,6 px merkiltä.
-const fits = (text: string, px: number) => text.length * 6.6 + 6 <= px
+// Arvio lohkoon mahtuvasta tekstistä: Inter 12 px lihavoituna vie noin 6,6 px merkiltä ja 11 px kellonaika
+// noin 5,6 px, reunat ja täyte 10 px.
+const fits = (text: string, px: number, perChar = 6.6) => text.length * perChar + 10 <= px
 
 function twoLines(text: string, px: number): [string, string] | null {
   const words = text.split(' ')
@@ -52,13 +53,8 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highligh
   const dayShifts = shiftsOn(data, date)
   const rowOf = (s: Shift) => s.employeeId ?? s.openedFrom ?? null
   const open = dayShifts.filter((s) => rowOf(s) === null)
-  const nowLine = nowMin !== undefined && nowMin > dayStart && nowMin < dayEnd && (
-    <i className="now" style={{ left: pct(nowMin - dayStart) }} title={`Nyt ${formatTime(nowMin)}`} />
-  )
-
-  // Kun vuoro jatkuu suoraan toisena lohkona samalla rivillä, yhteistä kellonaikaa ei toisteta.
-  const adjoins = (s: Shift, at: number, edge: (o: Shift) => number) =>
-    dayShifts.some((o) => o !== s && rowOf(o) === rowOf(s) && edge(o) === at)
+  const showNow = nowMin !== undefined && nowMin > dayStart && nowMin < dayEnd
+  const nowLine = showNow && <i className="now" style={{ left: pct(nowMin - dayStart) }} />
 
   const block = (s: Shift) => (
     <ShiftBlock
@@ -67,8 +63,6 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highligh
       shift={s}
       left={pct(s.start - dayStart)}
       width={pct(s.durationMin)}
-      right={pct(dayEnd - shiftEnd(s))}
-      times={[!adjoins(s, s.start, shiftEnd), !adjoins(s, shiftEnd(s), (o) => o.start)]}
       px={(trackWidth * s.durationMin) / span}
       highlighted={highlight.includes(s.id)}
       onClick={onShiftClick}
@@ -91,6 +85,11 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highligh
             {h}
           </span>
         ))}
+        {showNow && (
+          <b className="now-label" style={{ left: pct(nowMin - dayStart) }}>
+            Nyt {formatTime(nowMin)}
+          </b>
+        )}
       </div>
       <div className="rows" role="list" aria-label="Vuorot työntekijöittäin">
         {open.length > 0 && (
@@ -171,14 +170,12 @@ interface ShiftBlockProps {
   shift: Shift
   left: string
   width: string
-  right: string
-  times: [start: boolean, end: boolean]
   px: number
   highlighted: boolean
   onClick: (id: string) => void
 }
 
-function ShiftBlock({ data, shift, left, width, right, times, px, highlighted, onClick }: ShiftBlockProps) {
+function ShiftBlock({ data, shift, left, width, px, highlighted, onClick }: ShiftBlockProps) {
   const site = getSite(data, shift.siteId)
   const issues = shift.status === 'done' ? [] : validateShift(data, shift)
   const error = hasErrors(issues)
@@ -193,39 +190,21 @@ function ShiftBlock({ data, shift, left, width, right, times, px, highlighted, o
     warn && 'varoitus',
   ].filter(Boolean)
   const label = [`${site.name} ${range}`, ...state].join(', ')
-  const lines = fits(site.name, px) ? null : twoLines(site.name, px)
+  const name = fits(site.name, px) ? [site.name] : (twoLines(site.name, px) ?? [site.shortName])
+  const time = [range, formatTime(shift.start)].find((t) => fits(t, px, 5.6))
   return (
-    <>
-      <button
-        type="button"
-        className={`blk blk-${kind}${error ? ' has-error' : ''}${warn ? ' has-warning' : ''}${highlighted ? ' is-highlighted' : ''}${shift.customerNotice ? ' is-notified' : ''}${lines ? ' is-tall' : ''}`}
-        style={{ left, width }}
-        onClick={() => onClick(shift.id)}
-        title={label}
-        aria-label={label}
-      >
-        {lines ? (
-          <>
-            {lines[0]}
-            <br />
-            {lines[1]}
-          </>
-        ) : fits(site.name, px) ? (
-          site.name
-        ) : (
-          site.shortName
-        )}
-      </button>
-      {times[0] && (
-        <span className="blk-time" style={{ left }} aria-hidden="true">
-          {formatTime(shift.start)}
-        </span>
-      )}
-      {times[1] && (
-        <span className="blk-time is-end" style={{ right }} aria-hidden="true">
-          {formatTime(shiftEnd(shift))}
-        </span>
-      )}
-    </>
+    <button
+      type="button"
+      className={`blk blk-${kind}${error ? ' has-error' : ''}${warn ? ' has-warning' : ''}${highlighted ? ' is-highlighted' : ''}${shift.customerNotice ? ' is-notified' : ''}`}
+      style={{ left, width }}
+      onClick={() => onClick(shift.id)}
+      title={label}
+      aria-label={label}
+    >
+      {name.map((line) => (
+        <span key={line}>{line}</span>
+      ))}
+      {time && <small>{time}</small>}
+    </button>
   )
 }

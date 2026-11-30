@@ -638,8 +638,8 @@ main > .log {
 
 .now {
   position: absolute;
-  top: 15px;
-  bottom: 15px;
+  top: 0;
+  bottom: 0;
   width: 2px;
   margin-left: -1px;
   background: var(--accent);
@@ -720,7 +720,7 @@ main > .log {
   position: relative;
   z-index: 1;
   align-self: stretch;
-  min-height: 72px;
+  min-height: 66px;
   container-type: inline-size;
   border-left: 1px solid var(--grid);
   background: repeating-linear-gradient(90deg, transparent 0 calc(var(--hour) - 1px), var(--grid) calc(var(--hour) - 1px) var(--hour));
@@ -728,12 +728,13 @@ main > .log {
 
 .blk {
   position: absolute;
-  top: 50%;
-  height: 28px;
+  top: 6px;
+  bottom: 6px;
+  display: flex;
+  flex-direction: column;
   margin-left: 1px;
-  padding: 0 3px;
+  padding: 3px 4px;
   overflow: hidden;
-  transform: translateY(-50%);
   border: 1px solid var(--block-edge);
   border-radius: 4px;
   background: var(--block);
@@ -741,42 +742,15 @@ main > .log {
   letter-spacing: -0.02em;
   font-size: 12px;
   font-weight: 600;
-  line-height: 26px;
+  line-height: 15px;
   white-space: nowrap;
   text-align: left;
 }
 
-.blk.is-tall {
-  height: 40px;
-  padding: 3px;
-  line-height: 15px;
-}
-
-.blk-time {
-  position: absolute;
-  top: 3px;
-  margin-left: 2px;
-  color: var(--muted);
-  font-size: 10.5px;
-  line-height: 1;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.blk-time.is-end {
-  top: auto;
-  bottom: 3px;
-  margin: 0;
-}
-
-@container (max-width: 300px) {
-  .blk-time {
-    font-size: 9.5px;
-  }
-
-  .blk-time.is-end {
-    display: none;
-  }
+.blk small {
+  margin-top: auto;
+  font-size: 11px;
+  font-weight: 400;
 }
 
 .blk:hover {
@@ -821,7 +795,7 @@ main > .log {
 
 .axis {
   position: relative;
-  height: 22px;
+  height: 42px;
   margin-left: var(--who);
   color: var(--muted);
   font-size: 12px;
@@ -831,8 +805,32 @@ main > .log {
 
 .axis span {
   position: absolute;
-  top: 0;
+  bottom: 4px;
   transform: translateX(-50%);
+}
+
+.now-label {
+  position: absolute;
+  top: 0;
+  padding: 1px 6px;
+  transform: translateX(-50%);
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.now-label::after {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 2px;
+  height: 22px;
+  margin-left: -1px;
+  background: var(--accent);
+  content: '';
 }
 
 @container (max-width: 300px) {
@@ -1288,12 +1286,17 @@ main > .log {
   }
 
   .blk {
-    padding: 0 1px;
+    padding: 2px;
     font-size: 11px;
+    line-height: 13px;
   }
 
   .row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .track {
+    min-height: 50px;
   }
 
   .who {
