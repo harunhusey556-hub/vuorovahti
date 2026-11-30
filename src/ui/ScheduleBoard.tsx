@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { absenceLabel, exceedsContract, getEmployee, getShift, getSite, shiftRange, shiftsOn, weeklyHours } from '../domain/schedule'
 import { formatHours, formatRange, formatTime } from '../domain/time'
 import type { Employee, ScheduleData, Shift } from '../domain/types'
@@ -66,6 +66,22 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highligh
     el.scrollLeft = ((nowMin - dayStart) / span) * el.scrollWidth - el.clientWidth / 4
   })
   useEffect(() => scrollToNow(), [date])
+
+  // Mobiiliselaimet piilottavat vierityspalkin, joten näytetään oma: missä kohtaa päivää ollaan.
+  const [view, setView] = useState({ start: 0, size: 1 })
+  const measureView = () => {
+    const el = scrollRef.current
+    if (!el) return
+    const scrolls = getComputedStyle(el).overflowX !== 'visible'
+    setView({ start: el.scrollLeft / el.scrollWidth, size: scrolls ? el.clientWidth / el.scrollWidth : 1 })
+  }
+  useEffect(measureView, [trackWidth])
+  const scrubTo = (e: PointerEvent<HTMLDivElement>) => {
+    const el = scrollRef.current
+    if (!el || (e.type === 'pointermove' && !e.currentTarget.hasPointerCapture(e.pointerId))) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    el.scrollLeft = ((e.clientX - rect.left) / rect.width) * el.scrollWidth - el.clientWidth / 2
+  }
   const dragged = target && getShift(data, target.shiftId)
   const draft = dragged && { ...dragged, employeeId: target.employeeId, start: target.start }
   const draftIssues = draft ? validateShift(data, draft) : []
@@ -114,7 +130,20 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highligh
           )}
         </span>
       </div>
-      <div className="board-scroll" ref={scrollRef}>
+      {view.size < 1 && (
+        <div
+          className="scrollbar"
+          aria-hidden="true"
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            scrubTo(e)
+          }}
+          onPointerMove={scrubTo}
+        >
+          <i style={{ left: `${view.start * 100}%`, width: `${view.size * 100}%` }} />
+        </div>
+      )}
+      <div className="board-scroll" ref={scrollRef} onScroll={measureView}>
         <div className="board-grid">
           <div className="axis" aria-hidden="true" ref={axisRef}>
             {hours.map((h) => (

@@ -1393,6 +1393,32 @@ main > .log {
     min-width: 900px;
   }
 
+  .scrollbar {
+    position: relative;
+    height: 20px;
+    margin-bottom: 2px;
+    touch-action: none;
+  }
+
+  .scrollbar::before,
+  .scrollbar i {
+    position: absolute;
+    top: 7px;
+    height: 6px;
+    border-radius: 3px;
+    content: '';
+  }
+
+  .scrollbar::before {
+    right: 0;
+    left: 0;
+    background: var(--line);
+  }
+
+  .scrollbar i {
+    background: var(--accent);
+  }
+
   .who {
     position: sticky;
     left: 0;
