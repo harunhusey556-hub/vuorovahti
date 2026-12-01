@@ -75,6 +75,18 @@ export function useShiftDrag({ dayStart, span, onDrop }: Options) {
     setTarget(next)
   }
 
+  // Escillä peruttu veto: painalluksen vapautus ei saa avata vuoron ikkunaa.
+  const swallowReleaseClick = useCallback(() => {
+    suppressClick.current = true
+    const release = () => {
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', release)
+      window.setTimeout(() => (suppressClick.current = false))
+    }
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', release)
+  }, [])
+
   const activate = (x: number, y: number) => {
     pending.current!.active = true
     navigator.vibrate?.(10)
@@ -87,7 +99,9 @@ export function useShiftDrag({ dayStart, span, onDrop }: Options) {
       if (pending.current?.active) e.preventDefault()
     }
     const cancelOnEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && pending.current?.active) finish()
+      if (e.key !== 'Escape' || !pending.current?.active) return
+      swallowReleaseClick()
+      finish()
     }
     document.addEventListener('touchmove', blockScroll, { passive: false })
     document.addEventListener('keydown', cancelOnEscape)
@@ -95,7 +109,7 @@ export function useShiftDrag({ dayStart, span, onDrop }: Options) {
       document.removeEventListener('touchmove', blockScroll)
       document.removeEventListener('keydown', cancelOnEscape)
     }
-  }, [finish])
+  }, [finish, swallowReleaseClick])
 
   const handlers = (shift: Shift) => ({
     onPointerDown: (e: PointerEvent<HTMLElement>) => {

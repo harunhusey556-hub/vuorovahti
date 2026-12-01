@@ -12,7 +12,8 @@ export const measureText: Measure = (text, size) => {
   context ??= document.createElement('canvas').getContext('2d')
   if (!context) return text.length * (size === 12 ? 6.6 : 5.6)
   context.font = `${size === 12 ? 600 : 400} ${size}px Inter, system-ui, sans-serif`
-  return context.measureText(text).width
+  // Canvas ei tunne lohkon kirjainväliä (styles.css: .blk letter-spacing -0.02em).
+  return context.measureText(text).width - text.length * size * 0.02
 }
 
 // Lyhenteen tavutus kapeimpiin lohkoihin (jaetut ja osittain avatut vuorot).

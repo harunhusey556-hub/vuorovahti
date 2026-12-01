@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -144,6 +144,27 @@ describe('poikkeustyönkulku (UI)', () => {
     expect(within(sheet).getByText('lattianhoito')).toBeInTheDocument()
     expect(within(sheet).getByText('SK-11, MK-4')).toBeInTheDocument()
     expect(within(sheet).getByText('18.00–19.30 Päiväkoti Satakieli')).toBeInTheDocument()
+  })
+
+  it('Escillä peruttu veto ei siirrä vuoroa eikä avaa sitä napin vapautuksessa', async () => {
+    render(<App />)
+    const row = screen.getByRole('listitem', { name: 'Mikko Moppinen' })
+    const block = within(row).getAllByRole('button')[1]!
+    // jsdom ei toteuta osumatestiä.
+    document.elementsFromPoint = () => [row]
+    fireEvent.pointerDown(block, { button: 0, pointerType: 'mouse', clientX: 0, clientY: 0 })
+    fireEvent.pointerMove(block, { pointerType: 'mouse', clientX: 40, clientY: 0 })
+    expect(document.querySelector('.drag-status')).not.toBeNull()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.pointerUp(block, { pointerType: 'mouse' })
+    fireEvent.click(block)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    // Seuraava tavallinen napsautus avaa vuoron taas.
+    await new Promise((resolve) => setTimeout(resolve))
+    fireEvent.click(block)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    Reflect.deleteProperty(document, 'elementsFromPoint')
   })
 
   it('nimisolussa ei ole toimintoja; ikkuna avautuu näppäimistöllä ja sulkeutuu Esc:llä tai taustasta', async () => {
