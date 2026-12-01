@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { absenceWhen, exceedsContract, getEmployee, getShift, getSite, shiftRange, shiftsOn, weeklyHours } from '../domain/schedule'
 import { formatHours, formatRange, formatTime } from '../domain/time'
 import type { Employee, ScheduleData, Shift } from '../domain/types'
@@ -21,7 +21,9 @@ interface Props {
 
 function useWidth(ref: RefObject<HTMLDivElement | null>) {
   const [width, setWidth] = useState(0)
-  useEffect(() => {
+  // Ensimmäinen leveys luetaan ennen piirtoa: ResizeObserver voi viipyä, ja lohkot näkyisivät tyhjinä.
+  useLayoutEffect(() => {
+    setWidth(ref.current!.clientWidth)
     const observer = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0))
     observer.observe(ref.current!)
     return () => observer.disconnect()
