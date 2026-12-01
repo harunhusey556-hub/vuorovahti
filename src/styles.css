@@ -1648,7 +1648,7 @@ main > .log {
 
   .modal-backdrop {
     padding: 0;
-    place-items: end stretch;
+    place-items: end center;
   }
 
   .modal {
