@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSP
 import { absenceWhen, exceedsContract, getEmployee, getShift, getSite, shiftRange, shiftsOn, weeklyHours } from '../domain/schedule'
 import { formatHours, formatRange, formatTime } from '../domain/time'
 import type { Employee, ScheduleData, Shift } from '../domain/types'
-import { hasErrors, validateShift } from '../domain/validation'
+import { hasErrors, isOverridable, validateShift } from '../domain/validation'
 import { firstFitting, nameLines } from './blockText'
 import { capitalize } from './format'
 import { useShiftDrag, type DragTarget } from './useShiftDrag'
@@ -104,6 +104,8 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highligh
   const draft = dragged && { ...dragged, employeeId: target.employeeId, start: target.start }
   const draftIssues = draft ? validateShift(data, draft) : []
   const draftState = hasErrors(draftIssues) ? 'error' : draftIssues.length > 0 ? 'warn' : 'ok'
+  // Ehdoton syy (päällekkäisyys, poissaolo) ensin: siitä ei kysytä vahvistusta, vaan siirto estyy.
+  const draftReason = (draftIssues.find((i) => !isOverridable(i)) ?? draftIssues[0])?.message
   const ghost = draft && (
     <div
       className={`blk blk-ghost is-${draftState}`}
@@ -216,7 +218,7 @@ export function ScheduleBoard({ data, date, nowMin, canEdit, highlight, highligh
           <b>
             {getEmployee(data, draft.employeeId).name} {formatRange(draft.start, draft.start + draft.durationMin)}
           </b>
-          {draftIssues[0]?.message ?? 'Sopii'}
+          {draftReason ?? 'Sopii'}
         </p>
       )}
     </section>
