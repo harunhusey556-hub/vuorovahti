@@ -663,6 +663,8 @@ main > .log {
 
 .board-scroll {
   overflow-x: auto;
+  /* Ei pystyvieritystä: muuten 1 px:n ylivuoto nappaa puhelimella pystypyyhkäisyn sivulta. */
+  overflow-y: hidden;
   overscroll-behavior-x: contain;
   border: 1px solid var(--line2);
   border-radius: 8px;
