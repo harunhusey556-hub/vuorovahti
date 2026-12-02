@@ -2,7 +2,7 @@ import { absenceCovers, absenceLabel, getEmployee, getShift, getSite, shiftEnd, 
 import type { SplitPart } from './substitutes'
 import { formatDayMonth, formatTime, plural, weekdayShort } from './time'
 import type { Absence, AbsenceReason, AppState, Issue, ScheduleData, Shift } from './types'
-import { hasErrors, validateShift, type ShiftDraft } from './validation'
+import { hasErrors, isOverridable, OVERRIDE_LABELS, validateShift, type ShiftDraft } from './validation'
 
 type SplitPartInput = Pick<SplitPart, 'employeeId' | 'start' | 'durationMin'>
 
@@ -10,11 +10,11 @@ const MAX_UNDO = 50
 
 export type Command =
   | { type: 'createShift'; siteId: string; employeeId: string | null; date: string; start: number; acceptWarnings?: boolean }
-  | { type: 'moveShift'; shiftId: string; employeeId: string | null; date: string; start: number; acceptWarnings?: boolean }
+  | { type: 'moveShift'; shiftId: string; employeeId: string | null; date: string; start: number; acceptWarnings?: boolean; override?: boolean }
   | { type: 'markDone'; shiftId: string }
   | { type: 'markAbsent'; employeeId: string; date: string; fromMin: number; toMin?: number; reason: AbsenceReason; note?: string }
   | { type: 'clearAbsence'; employeeId: string; date: string }
-  | { type: 'assignSubstitute'; shiftId: string; employeeId: string; start?: number; acceptWarnings?: boolean }
+  | { type: 'assignSubstitute'; shiftId: string; employeeId: string; start?: number; acceptWarnings?: boolean; override?: boolean }
   | { type: 'splitShift'; shiftId: string; parts: [SplitPartInput, SplitPartInput]; acceptWarnings?: boolean }
   | { type: 'markCustomerNotice'; shiftId: string; message: string }
   | { type: 'undo' }
@@ -73,11 +73,20 @@ function reject(state: AppState, message: string, issues: Issue[] = []): Command
   return { ok: false, state, message, issues, needsConfirmation: issues.length > 0 && !hasErrors(issues) }
 }
 
-function gate(state: AppState, issues: Issue[], acceptWarnings?: boolean): CommandResult | null {
-  const error = issues.find((i) => i.severity === 'error')
+// override: työnjohtaja on vahvistanut poikkeuksen; se ohittaa vain ohitettavat säännöt (OVERRIDE_LABELS).
+function gate(state: AppState, issues: Issue[], acceptWarnings?: boolean, override?: boolean): CommandResult | null {
+  const blocking = issues.filter((i) => i.severity === 'error' && !(override && isOverridable(i)))
+  // Ehdoton syy (päällekkäisyys, poissaolo) kerrotaan ensin: sitä ei voi ohittaa vahvistuksellakaan.
+  const error = blocking.find((i) => !isOverridable(i)) ?? blocking[0]
   if (error) return reject(state, `Muutosta ei voi tehdä. ${error.message}`, issues)
-  if (issues.length > 0 && !acceptWarnings) return reject(state, 'Muutos aiheuttaa varoituksia. Vahvista, jos haluat jatkaa.', issues)
+  if (issues.length > 0 && !acceptWarnings && !override) return reject(state, 'Muutos aiheuttaa varoituksia. Vahvista, jos haluat jatkaa.', issues)
   return null
+}
+
+// Lokiin jää, mistä säännöistä poikettiin.
+function exceptionNote(issues: Issue[]): string {
+  const labels = [...new Set(issues.filter((i) => i.severity === 'error').map((i) => OVERRIDE_LABELS[i.code] ?? i.message))]
+  return labels.length > 0 ? ` (vahvistettu poikkeus: ${labels.join(', ')})` : ''
 }
 
 const newId = (state: AppState, prefix: string) => `${prefix}-${state.nextId}`
@@ -154,7 +163,8 @@ export function applyCommand(state: AppState, command: Command, ctx: CommandCont
       if (command.date < ctx.today) return reject(state, 'Vuoroa ei voi siirtää menneelle päivälle.')
       const updated = { ...reassigned(shift, command.employeeId, command.start), date: command.date }
       if (command.employeeId === null) updated.openReason = 'Siirretty avoimeksi'
-      const blocked = gate(state, validateShift(data, updated), command.acceptWarnings)
+      const issues = validateShift(data, updated)
+      const blocked = gate(state, issues, command.acceptWarnings, command.override)
       if (blocked) return blocked
       const changes: string[] = []
       if (shift.employeeId !== command.employeeId) {
@@ -163,7 +173,8 @@ export function applyCommand(state: AppState, command: Command, ctx: CommandCont
       if (shift.date !== command.date) changes.push(`${dayLabel(shift.date)} → ${dayLabel(command.date)}`)
       if (shift.start !== command.start) changes.push(`klo ${formatTime(shift.start)} → ${formatTime(command.start)}`)
       if (changes.length === 0) return reject(state, 'Ei muutoksia.')
-      return commit(state, replaceShift(data, updated), `Siirto: ${shiftLabel(data, shift)}: ${changes.join(', ')}`, ctx, shift.date)
+      const note = command.override ? exceptionNote(issues) : ''
+      return commit(state, replaceShift(data, updated), `Siirto: ${shiftLabel(data, shift)}: ${changes.join(', ')}${note}`, ctx, shift.date)
     }
 
     case 'markDone': {
@@ -236,10 +247,11 @@ export function applyCommand(state: AppState, command: Command, ctx: CommandCont
       if (shift.employeeId !== null) return reject(state, 'Vuorolla on jo tekijä.')
       const start = command.start ?? shift.start
       const updated = reassigned(shift, command.employeeId, start)
-      const blocked = gate(state, validateShift(data, updated), command.acceptWarnings)
+      const issues = validateShift(data, updated)
+      const blocked = gate(state, issues, command.acceptWarnings, command.override)
       if (blocked) return blocked
       const moved = start !== shift.start ? `, siirretty klo ${formatTime(shift.start)} → ${formatTime(start)}` : ''
-      const why = shift.openReason ? ` (syy: ${shift.openReason})` : ''
+      const why = (shift.openReason ? ` (syy: ${shift.openReason})` : '') + (command.override ? exceptionNote(issues) : '')
       return commit(
         state,
         replaceShift(data, updated),

@@ -4,12 +4,15 @@ import { useSchedule } from './app/useSchedule'
 import { absenceLabel, getEmployee, getShift, openShiftsByUrgency, shiftsOn } from './domain/schedule'
 import { summarizeDay } from './domain/summary'
 import { formatDayMonth, formatTime, plural, toIsoDate, weekStartOf, weekdayLong } from './domain/time'
+import type { Issue } from './domain/types'
+import { canOverride, validateShift } from './domain/validation'
 import { AbsenceDialog } from './ui/AbsenceDialog'
 import { DayTabs } from './ui/DayTabs'
 import { EmployeeSheet } from './ui/EmployeeSheet'
 import { EventLog } from './ui/EventLog'
 import { capitalize, firstName } from './ui/format'
 import { Icon } from './ui/Icon'
+import { MoveConfirmDialog } from './ui/MoveConfirmDialog'
 import { NewShiftDialog } from './ui/NewShiftDialog'
 import { OpenShiftsPanel } from './ui/OpenShiftsPanel'
 import { ScheduleBoard } from './ui/ScheduleBoard'
@@ -23,6 +26,7 @@ type DialogState =
   | { kind: 'new' }
   | { kind: 'absence'; employeeId: string | null }
   | { kind: 'employee'; employeeId: string }
+  | { kind: 'confirmMove'; target: DragTarget; issues: Issue[] }
   | null
 
 const DEMO_EMPLOYEE = 'e1'
@@ -87,10 +91,16 @@ export default function App() {
   }
 
   // Veto hyväksyy varoitukset: ne näkyivät jo vedon aikana, ja siirron voi kumota.
-  const moveShift = ({ shiftId, employeeId, start }: DragTarget) => {
+  // Ohitettavasta säännöstä (esim. avain puuttuu) kysytään ensin vahvistus; päällekkäisyys ja poissaolo estävät.
+  const moveShift = (target: DragTarget, override = false) => {
+    const { shiftId, employeeId, start } = target
     const shift = getShift(data, shiftId)
-    if (shift.employeeId === null) dispatch({ type: 'assignSubstitute', shiftId, employeeId, start, acceptWarnings: true })
-    else dispatch({ type: 'moveShift', shiftId, employeeId, date: shift.date, start, acceptWarnings: true })
+    if (!override) {
+      const issues = validateShift(data, { ...shift, employeeId, start })
+      if (canOverride(issues)) return setDialog({ kind: 'confirmMove', target, issues })
+    }
+    if (shift.employeeId === null) dispatch({ type: 'assignSubstitute', shiftId, employeeId, start, acceptWarnings: true, override })
+    else dispatch({ type: 'moveShift', shiftId, employeeId, date: shift.date, start, acceptWarnings: true, override })
   }
 
   const undoShortcut = useEffectEvent((e: KeyboardEvent) => {
@@ -127,7 +137,7 @@ export default function App() {
       highlight={focusFilter === 'risk' ? summary.atRiskShiftIds : focusFilter === 'open' ? summary.openShiftIds : []}
       highlightEmployees={focusFilter === 'overtime' ? summary.overtime.map((o) => o.employeeId) : []}
       onShiftClick={showShift}
-      onMoveShift={moveShift}
+      onMoveShift={(target) => moveShift(target)}
       onEmployeeClick={(employeeId) => setDialog({ kind: 'employee', employeeId })}
     />
   )
@@ -248,6 +258,18 @@ export default function App() {
           onMarkAbsent={() => setDialog({ kind: 'absence', employeeId: dialog.employeeId })}
           onClearAbsence={() => {
             if (dispatch({ type: 'clearAbsence', employeeId: dialog.employeeId, date: selectedDate }).ok) close()
+          }}
+          onClose={close}
+        />
+      )}
+      {dialog?.kind === 'confirmMove' && data.shifts.some((s) => s.id === dialog.target.shiftId) && (
+        <MoveConfirmDialog
+          data={data}
+          target={dialog.target}
+          issues={dialog.issues}
+          onConfirm={() => {
+            close()
+            moveShift(dialog.target, true)
           }}
           onClose={close}
         />

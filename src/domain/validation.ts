@@ -94,3 +94,19 @@ export function validateShift(data: ScheduleData, draft: ShiftDraft, options: Op
 export function hasErrors(issues: readonly Issue[]): boolean {
   return issues.some((i) => i.severity === 'error')
 }
+
+// Näistä säännöistä työnjohtaja voi poiketa vahvistuksella. Päällekkäinen vuoro ja poissaolo estävät aina:
+// samaa ihmistä ei voi lähettää kahteen paikkaan yhtä aikaa eikä poissaolevaa töihin.
+export const OVERRIDE_LABELS: Partial<Record<Issue['code'], string>> = {
+  window: 'aikaikkuna ylittyy',
+  qualification: 'puuttuva pätevyys',
+  key: 'ei avainta',
+  travel: 'siirtymäaika ei riitä',
+}
+
+export const isOverridable = (issue: Issue): boolean => issue.severity === 'warning' || issue.code in OVERRIDE_LABELS
+
+// Muutos rikkoo sääntöä, mutta kaikista rikkomuksista voi poiketa vahvistuksella.
+export function canOverride(issues: readonly Issue[]): boolean {
+  return hasErrors(issues) && issues.every(isOverridable)
+}

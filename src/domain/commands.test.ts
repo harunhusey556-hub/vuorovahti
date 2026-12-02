@@ -129,6 +129,31 @@ describe('normaali työnkulku', () => {
     expect(later.log.at(-1)?.message).toMatch(/klo 18\.00 → 18\.30/)
   })
 
+  it('vahvistettu poikkeus ohittaa avaimen ja pätevyyden, mutta ei päällekkäisyyttä eikä poissaoloa', () => {
+    const state = seedState()
+    const dental = shiftAt(state.data, MONDAY, 's6', 'e1')
+    const toPertti = { type: 'moveShift' as const, shiftId: dental.id, employeeId: 'e4', date: MONDAY, start: dental.start }
+    expect(run(state, toPertti).ok).toBe(false)
+    const forced = mustRun(state, { ...toPertti, override: true })
+    expect(getShift(forced.data, dental.id).employeeId).toBe('e4')
+    expect(forced.log.at(-1)?.message).toMatch(/Mikko Moppinen → Pertti Pyyhkönen \(vahvistettu poikkeus: puuttuva pätevyys, ei avainta\)$/)
+
+    // Aino siivoaa päiväkodissa klo 18: samaa ihmistä ei voi lähettää kahteen paikkaan.
+    const overlap = run(state, { ...toPertti, employeeId: 'e5', override: true })
+    expect(overlap.ok).toBe(false)
+    expect(overlap.message).toMatch(/Päällekkäinen vuoro/)
+
+    const sick = mikkoSick()
+    const office = shiftAt(sick.data, MONDAY, 's3', 'e4')
+    const toSick = run(sick, { type: 'moveShift', shiftId: office.id, employeeId: 'e1', date: MONDAY, start: office.start, override: true })
+    expect(toSick.ok).toBe(false)
+    expect(toSick.message).toMatch(/Mikko Moppinen sairas/)
+
+    const openDental = shiftAt(sick.data, MONDAY, 's6', null)
+    const substitute = mustRun(sick, { type: 'assignSubstitute', shiftId: openDental.id, employeeId: 'e4', override: true })
+    expect(substitute.log.at(-1)?.message).toMatch(/\(vahvistettu poikkeus: puuttuva pätevyys, ei avainta\)$/)
+  })
+
   it('vuoron voi merkitä valmiiksi, avointa vuoroa ei', () => {
     let state = seedState()
     const clinic = shiftAt(state.data, MONDAY, 's1', 'e1')

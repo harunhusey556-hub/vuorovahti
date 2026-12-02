@@ -4,7 +4,7 @@ import { REGION_NAMES } from '../domain/regions'
 import { absenceCovers, getShift, getSite, shiftEnd, shiftRange } from '../domain/schedule'
 import { formatDayMonth, formatRange, parseTime, toInputTime, weekDates, weekdayLong, weekdayShort } from '../domain/time'
 import type { ScheduleData } from '../domain/types'
-import { hasErrors, validateShift } from '../domain/validation'
+import { canOverride, hasErrors, validateShift } from '../domain/validation'
 import { DraftCheck, EmployeeSelect, IssueList, StartTimeInput } from './fields'
 import { requirementsText } from './format'
 import { Icon } from './Icon'
@@ -33,12 +33,14 @@ export function ShiftDialog({ data, shiftId, today, dispatch, onClose }: Props) 
   const changed = draft.employeeId !== shift.employeeId || date !== shift.date || start !== shift.start
   const currentIssues = editable ? validateShift(data, shift) : []
   const previewIssues = start === null ? [] : validateShift(data, draft)
-  const blocked = start === null || hasErrors(previewIssues)
+  // Ohitettavasta säännöstä (esim. avain puuttuu) voi poiketa: syy näkyy alla, ja painike kertoo, että siirretään silti.
+  const override = canOverride(previewIssues)
+  const blocked = start === null || (hasErrors(previewIssues) && !override)
   const warnings = previewIssues.length > 0 && !blocked
 
   const save = () => {
     if (start === null) return
-    const result = dispatch({ type: 'moveShift', shiftId, employeeId: draft.employeeId, date, start, acceptWarnings: warnings })
+    const result = dispatch({ type: 'moveShift', shiftId, employeeId: draft.employeeId, date, start, acceptWarnings: warnings, override })
     if (result.ok) onClose()
   }
 
@@ -60,7 +62,7 @@ export function ShiftDialog({ data, shiftId, today, dispatch, onClose }: Props) 
           )}
           {editable && (
             <button type="button" className="btn btn-primary" onClick={save} disabled={!changed || blocked}>
-              {warnings ? 'Tallenna varoituksista huolimatta' : 'Tallenna siirto'}
+              {override ? 'Siirrä silti' : warnings ? 'Tallenna varoituksista huolimatta' : 'Tallenna siirto'}
             </button>
           )}
         </>

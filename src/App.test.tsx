@@ -167,6 +167,39 @@ describe('poikkeustyönkulku (UI)', () => {
     Reflect.deleteProperty(document, 'elementsFromPoint')
   })
 
+  it('säännön rikkova veto kysyy vahvistuksen: Peruuta jättää vuoron, Siirrä silti siirtää ja kirjaa poikkeuksen', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const mikko = screen.getByRole('listitem', { name: 'Mikko Moppinen' })
+    const pertti = screen.getByRole('listitem', { name: 'Pertti Pyyhkönen' })
+    const dental = () => within(mikko).queryByRole('button', { name: /^Hammasklinikka Hymyhuone/ })
+    // jsdom ei toteuta osumatestiä eikä mittoja: pudotus osuu Pertin riville akselin loppuun (20.00).
+    document.elementsFromPoint = () => [pertti]
+    const dragToPertti = () => {
+      const block = dental()!
+      fireEvent.pointerDown(block, { button: 0, pointerType: 'mouse', clientX: 0, clientY: 0 })
+      fireEvent.pointerMove(block, { pointerType: 'mouse', clientX: 40, clientY: 0 })
+      fireEvent.pointerUp(block, { pointerType: 'mouse' })
+    }
+
+    dragToPertti()
+    const ask = screen.getByRole('dialog', { name: 'Siirretäänkö silti?' })
+    expect(within(ask).getByText('Ei avainta/kulkukorttia HH-6.')).toBeInTheDocument()
+    expect(within(ask).getByText('Puuttuva pätevyys: sairaalasiivous.')).toBeInTheDocument()
+    expect(within(ask).getByRole('button', { name: 'Peruuta' })).toHaveFocus()
+    await user.click(within(ask).getByRole('button', { name: 'Peruuta' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(dental()).toBeInTheDocument()
+
+    await new Promise((resolve) => setTimeout(resolve))
+    dragToPertti()
+    await user.click(within(screen.getByRole('dialog', { name: 'Siirretäänkö silti?' })).getByRole('button', { name: 'Siirrä silti' }))
+    expect(dental()).not.toBeInTheDocument()
+    expect(within(pertti).getByRole('button', { name: 'Hammasklinikka Hymyhuone 20.00–21.00, ristiriita' })).toBeInTheDocument()
+    expect(screen.getAllByText(/Mikko Moppinen → Pertti Pyyhkönen, klo 18\.00 → 20\.00 \(vahvistettu poikkeus: aikaikkuna ylittyy, puuttuva pätevyys, ei avainta\)/).length).toBeGreaterThan(0)
+    Reflect.deleteProperty(document, 'elementsFromPoint')
+  })
+
   it('nimisolussa ei ole toimintoja; ikkuna avautuu näppäimistöllä ja sulkeutuu Esc:llä tai taustasta', async () => {
     const user = userEvent.setup()
     render(<App />)
