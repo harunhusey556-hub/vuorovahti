@@ -34,7 +34,7 @@ Logiikka on puhtaina funktioina kansiossa `src/domain/`. Kaikki säännöt ovat 
 
 Sijaisten pisteytys (`substitutes.ts`) on tarkoituksella yksinkertainen: lähtöpisteet 70, plussaa jäljellä olevista sopimustunneista ja samasta kotialueesta, miinusta matka-ajasta ja ylityöstä.
 
-Testejä on 60: yksikkötestit säännöille, pisteytykselle, varavaihtoehdoille, osittaiselle poissaololle ja sen perumiselle, kumoamiselle ja tallennukselle sekä kuusi Testing Library -testiä, jotka käyvät sairastumisen, jaon ja perumisen läpi käyttöliittymän kautta ja varmistavat, että Tab pysyy dialogin sisällä ja demon kelloa voi siirtää. Lisäksi axe-core tarkistaa näkymien saavutettavuuden rakenteen. Testit varmistavat myös, että esimerkkidata on ristiriidaton ja demopolku toimii viikon jokaisena päivänä.
+Testejä on 67: yksikkötestit säännöille, pisteytykselle, varavaihtoehdoille, osittaiselle poissaololle ja sen perumiselle, kumoamiselle, tallennukselle, vetämiselle ja vuorolohkojen tekstien sovittamiselle sekä kymmenen Testing Library -testiä, jotka käyvät sairastumisen, jaon ja perumisen läpi käyttöliittymän kautta, avaavat työntekijän ikkunan nimestä ja varmistavat, että Tab pysyy dialogin sisällä ja demon kelloa voi siirtää. Lisäksi axe-core tarkistaa näkymien saavutettavuuden rakenteen. Testit varmistavat myös, että esimerkkidata on ristiriidaton ja demopolku toimii viikon jokaisena päivänä.
 
 ## Rajaukset
 
